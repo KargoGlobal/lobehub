@@ -85,6 +85,25 @@ export const nanoBanana2FalParamsSchema: ModelParamsSchema = {
   },
 };
 
+// Nano Banana 3 on fal (google/nano-banana-3 and /edit, schema checked 2026-12-08):
+// same literal aspect ratios as Nano Banana 2, plus 1K/2K native output and 4K/8K
+// upscale tiers, and optional web search grounding.
+export const nanoBanana3FalParamsSchema: ModelParamsSchema = {
+  aspectRatio: {
+    default: 'auto',
+    enum: nanoBanana2FalParamsSchema.aspectRatio!.enum,
+  },
+  imageUrls: { default: [], maxCount: 10 },
+  prompt: {
+    default: '',
+  },
+  resolution: {
+    default: '1K',
+    enum: ['1K', '2K', '4K', '8K'],
+  },
+  webSearch: { default: false },
+};
+
 export const huanyuanImageParamsSchema: ModelParamsSchema = {
   cfg: { default: 7.5, max: 20, min: 1, step: 0.1 },
   prompt: { default: '' },
@@ -104,6 +123,21 @@ export const huanyuanImageParamsSchema: ModelParamsSchema = {
 };
 
 const falImageModels: AIImageModelCard[] = [
+  {
+    description:
+      'Nano Banana 3 is Google’s newest image model, served via fal: precise object edits, recolor by hex code, font control, text translation inside images, multi-image references, and 1K/2K output with 4K/8K upscale.',
+    displayName: 'Nano Banana 3',
+    enabled: true,
+    id: 'google/nano-banana-3',
+    organization: 'Google',
+    parameters: nanoBanana3FalParamsSchema,
+    pricing: {
+      // Token billed on fal; ~$0.04 at 1K. 4K/8K upscales cost more.
+      units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }],
+    },
+    releasedAt: '2026-12-08',
+    type: 'image',
+  },
   {
     description:
       'OpenAI’s GPT Image 2 model served via fal, with strong prompt adherence, text rendering, and conversational image editing.',

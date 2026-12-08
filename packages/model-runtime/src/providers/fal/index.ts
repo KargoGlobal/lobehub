@@ -27,7 +27,16 @@ const log = debug('lobe-image:fal');
 // which fal moved out of the legacy `fal-ai/ideogram/v2` / `fal-ai/ideogram/v3` namespace
 // (verified on the live fal OpenAPI schema 2026-09-12 — `fal-ai/ideogram/v4` 404s, `ideogram/v4`
 // is the real endpoint id).
-const FAL_ENDPOINT_NAMESPACES = ['fal-ai/', 'openai/', 'bria/', 'minimax/', 'decart/', 'ideogram/'];
+// `google/` hosts Nano Banana 3 (`google/nano-banana-3`, verified on fal 2026-12-08).
+const FAL_ENDPOINT_NAMESPACES = [
+  'fal-ai/',
+  'openai/',
+  'bria/',
+  'minimax/',
+  'decart/',
+  'ideogram/',
+  'google/',
+];
 const resolveFalEndpoint = (model: string) =>
   FAL_ENDPOINT_NAMESPACES.some((ns) => model.startsWith(ns)) ? model : `fal-ai/${model}`;
 
@@ -419,6 +428,8 @@ export class LobeFalAI implements LobeRuntimeAI {
       // Ideogram V4's rendering-speed tier (TURBO/BALANCED/QUALITY) is the only
       // fal model using the standard `quality` field today.
       ['quality', 'rendering_speed'],
+      // Nano Banana 3 grounding toggle (the only fal image model with webSearch).
+      ['webSearch', 'enable_web_search'],
     ]);
 
     const defaultInput: Record<string, unknown> = {
@@ -469,7 +480,12 @@ export class LobeFalAI implements LobeRuntimeAI {
     ) {
       endpoint += hasImageUrls ? '/edit' : '/text-to-image';
     } else if (
-      ['fal-ai/nano-banana', 'fal-ai/nano-banana-2', 'openai/gpt-image-2'].includes(endpoint) &&
+      [
+        'fal-ai/nano-banana',
+        'fal-ai/nano-banana-2',
+        'google/nano-banana-3',
+        'openai/gpt-image-2',
+      ].includes(endpoint) &&
       hasImageUrls
     ) {
       endpoint += '/edit';
