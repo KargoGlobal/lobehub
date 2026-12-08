@@ -171,12 +171,14 @@
     ]
   },
   "overrides": {
+    "@standard-community/standard-openapi": "0.2.11",
     "@types/react": "19.2.13",
     "antd": "6.3.5",
     "baseline-browser-mapping": "2.10.31",
     "better-auth": "1.6.15",
     "drizzle-orm": "^0.45.2",
     "fast-xml-parser": "5.4.2",
+    "hono-openapi": "1.5.0",
     "lexical": "0.42.0",
     "pdfjs-dist": "5.4.530",
     "stylelint-config-clean-order": "7.0.0"
@@ -585,6 +587,8 @@
       "workerd"
     ],
     "overrides": {
+      "@standard-community/standard-openapi": "0.2.11",
+      "hono-openapi": "1.5.0",
       "@lobehub/charts": "5.6.0",
       "@lobehub/editor": "4.27.3",
       "@lobehub/icons": "5.21.0",
