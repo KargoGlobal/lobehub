@@ -1103,6 +1103,61 @@ describe('LobeFalAI', () => {
       });
     });
 
+    describe('Nano Banana 3 (google/ namespace)', () => {
+      const mockImageResponse = {
+        requestId: 'test-request-id',
+        data: {
+          images: [{ url: 'https://example.com/generated.png', width: 1024, height: 1024 }],
+        },
+      };
+
+      it('calls google/nano-banana-3 without a fal-ai/ prefix and maps webSearch', async () => {
+        mockFal.subscribe.mockResolvedValue(mockImageResponse as any);
+
+        await instance.createImage({
+          model: 'google/nano-banana-3',
+          params: {
+            prompt: 'A poster',
+            aspectRatio: '8:1',
+            resolution: '4K',
+            webSearch: true,
+          } as any,
+        });
+
+        expect(mockFal.subscribe).toHaveBeenCalledWith('google/nano-banana-3', {
+          input: {
+            enable_safety_checker: false,
+            num_images: 1,
+            prompt: 'A poster',
+            aspect_ratio: '8:1',
+            resolution: '4K',
+            enable_web_search: true,
+          },
+        });
+      });
+
+      it('routes to /edit when reference images are attached', async () => {
+        mockFal.subscribe.mockResolvedValue(mockImageResponse as any);
+
+        await instance.createImage({
+          model: 'google/nano-banana-3',
+          params: {
+            prompt: 'Recolor the mug to #2E8B57',
+            imageUrls: ['https://example.com/a.png', 'https://example.com/b.png'],
+          } as any,
+        });
+
+        expect(mockFal.subscribe).toHaveBeenCalledWith('google/nano-banana-3/edit', {
+          input: {
+            enable_safety_checker: false,
+            num_images: 1,
+            prompt: 'Recolor the mug to #2E8B57',
+            image_urls: ['https://example.com/a.png', 'https://example.com/b.png'],
+          },
+        });
+      });
+    });
+
     describe('Edge cases', () => {
       it('should handle empty params object', async () => {
         // Arrange
