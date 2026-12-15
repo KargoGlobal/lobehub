@@ -7,7 +7,7 @@ import { SYNTHETIC_PERFORMER_DISCLOSURE } from '@lobechat/types';
 
 import { type VideoGenerationRequest } from '@/store/video/slices/createVideo/action';
 
-export type SpeechEngine = 'elevenlabs' | 'minimax';
+export type SpeechEngine = 'elevenlabs' | 'elevenlabs-v4' | 'minimax';
 
 export interface SpeechEngineSpec {
   id: SpeechEngine;
@@ -31,6 +31,38 @@ export const SPEECH_ENGINES: SpeechEngineSpec[] = [
     model: 'fal-ai/elevenlabs/tts/turbo-v2.5',
     ratePerKChar: 0.05,
     speed: { default: 1, max: 1.2, min: 0.7 },
+    voices: [
+      { label: 'Rachel — calm, narration', value: 'Rachel' },
+      { label: 'Sarah — soft, warm', value: 'Sarah' },
+      { label: 'Laura — upbeat, social', value: 'Laura' },
+      { label: 'Charlotte — confident, seductive', value: 'Charlotte' },
+      { label: 'Alice — clear, British', value: 'Alice' },
+      { label: 'Matilda — friendly, warm', value: 'Matilda' },
+      { label: 'Jessica — expressive, playful', value: 'Jessica' },
+      { label: 'Lily — warm, British', value: 'Lily' },
+      { label: 'Roger — confident, laid-back', value: 'Roger' },
+      { label: 'Charlie — natural, Australian', value: 'Charlie' },
+      { label: 'George — warm, British storyteller', value: 'George' },
+      { label: 'Callum — intense, transatlantic', value: 'Callum' },
+      { label: 'Liam — articulate, energetic', value: 'Liam' },
+      { label: 'Will — friendly, relaxed', value: 'Will' },
+      { label: 'Eric — friendly, conversational', value: 'Eric' },
+      { label: 'Chris — casual, natural', value: 'Chris' },
+      { label: 'Brian — deep, narration', value: 'Brian' },
+      { label: 'Daniel — authoritative, British', value: 'Daniel' },
+      { label: 'Bill — trustworthy, mature', value: 'Bill' },
+    ],
+  },
+  {
+    // Eleven v4 (2026-09-28): more expressive, 90+ languages. Its fal endpoint
+    // has no speed control, so speed is pinned at 1 and pauses are rendered as
+    // ellipses rather than timed breaks.
+    id: 'elevenlabs-v4',
+    label: 'ElevenLabs v4',
+    maxChars: 5000,
+    model: 'elevenlabs/tts/eleven-v4',
+    ratePerKChar: 0.08,
+    speed: { default: 1, max: 1, min: 1 },
     voices: [
       { label: 'Rachel — calm, narration', value: 'Rachel' },
       { label: 'Sarah — soft, warm', value: 'Sarah' },

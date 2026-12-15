@@ -40,6 +40,7 @@
   "adVoice.speech.insertPause": "Insert pause",
   "adVoice.speech.pauseHintElevenlabs": "Use {{tag}} to add a pause anywhere in the script (N = seconds).",
   "adVoice.speech.pauseHintMinimax": "Use {{tag}} to add a pause — translated automatically to MiniMax’s own pause marker.",
+  "adVoice.speech.pauseHintElevenlabsV4": "Use {{tag}} to add a pause. ElevenLabs v4 reads it as a natural beat, not an exact length.",
   "adVoice.speech.script": "Script",
   "adVoice.speech.scriptPlaceholder": "e.g. Meet the jacket that packs into its own pocket. Rain, wind, whatever — you're covered. Shop the spring drop now.",
   "adVoice.speech.speed": "Speed · {{value}}×",

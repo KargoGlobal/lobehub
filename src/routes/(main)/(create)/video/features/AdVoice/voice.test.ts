@@ -159,3 +159,16 @@ describe('formatUsd', () => {
     expect(formatUsd(0)).toBe('$0.00');
   });
 });
+
+describe('ElevenLabs v4 engine', () => {
+  it('targets the eleven-v4 endpoint and never sends speed (the endpoint has none)', () => {
+    const r = buildSpeechRequest('Spring sale.', 'elevenlabs-v4', 'Rachel', 1.2);
+    expect(r.model).toBe('elevenlabs/tts/eleven-v4');
+    expect(r.params).toEqual({});
+    expect(r.voice).toBe('Rachel');
+  });
+
+  it('prices at $0.08 per 1,000 characters', () => {
+    expect(estimateSpeechCost('a'.repeat(1000), 'elevenlabs-v4')).toBeCloseTo(0.08);
+  });
+});

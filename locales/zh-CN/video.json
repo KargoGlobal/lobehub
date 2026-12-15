@@ -40,6 +40,7 @@
   "adVoice.speech.insertPause": "插入停顿",
   "adVoice.speech.pauseHintElevenlabs": "使用 {{tag}} 在脚本任意位置插入停顿（N = 秒数）。",
   "adVoice.speech.pauseHintMinimax": "使用 {{tag}} 插入停顿——会自动转换为 MiniMax 自己的停顿标记。",
+  "adVoice.speech.pauseHintElevenlabsV4": "使用 {{tag}} 插入停顿——ElevenLabs v4 会将其读作自然停顿，而非精确时长。",
   "adVoice.speech.script": "脚本",
   "adVoice.speech.scriptPlaceholder": "例如：这件夹克可以收进自己的口袋。风雨无阻，随时出发。春季新品现已上架。",
   "adVoice.speech.speed": "语速 · {{value}}×",

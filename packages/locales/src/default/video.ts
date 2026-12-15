@@ -169,6 +169,8 @@ export default {
     'Use {{tag}} to add a pause anywhere in the script (N = seconds).',
   'adVoice.speech.pauseHintMinimax':
     'Use {{tag}} to add a pause — translated automatically to MiniMax’s own pause marker.',
+  'adVoice.speech.pauseHintElevenlabsV4':
+    'Use {{tag}} to add a pause. ElevenLabs v4 reads it as a natural beat, not an exact length.',
   'adVoice.speech.engine': 'Engine',
   'adVoice.speech.voice': 'Voice',
   'adVoice.speech.speed': 'Speed · {{value}}×',

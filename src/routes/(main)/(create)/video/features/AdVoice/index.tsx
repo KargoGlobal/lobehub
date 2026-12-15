@@ -391,7 +391,9 @@ const AdVoiceModal = memo<AdVoiceModalProps>(({ open, onClose }) => {
                 {t(
                   engine === 'minimax'
                     ? 'adVoice.speech.pauseHintMinimax'
-                    : 'adVoice.speech.pauseHintElevenlabs',
+                    : engine === 'elevenlabs-v4'
+                      ? 'adVoice.speech.pauseHintElevenlabsV4'
+                      : 'adVoice.speech.pauseHintElevenlabs',
                   { tag: buildPauseTag() },
                 )}
               </span>
@@ -415,15 +417,17 @@ const AdVoiceModal = memo<AdVoiceModalProps>(({ open, onClose }) => {
                 />
               </Field>
             </Flexbox>
-            <Field label={t('adVoice.speech.speed', { value: speed.toFixed(2) })}>
-              <SliderWithInput
-                max={engineSpec.speed.max}
-                min={engineSpec.speed.min}
-                step={0.05}
-                value={speed}
-                onChange={(v) => setSpeed(Number(v))}
-              />
-            </Field>
+            {engineSpec.speed.max > engineSpec.speed.min && (
+              <Field label={t('adVoice.speech.speed', { value: speed.toFixed(2) })}>
+                <SliderWithInput
+                  max={engineSpec.speed.max}
+                  min={engineSpec.speed.min}
+                  step={0.05}
+                  value={speed}
+                  onChange={(v) => setSpeed(Number(v))}
+                />
+              </Field>
+            )}
             <Flexbox horizontal justify={'flex-end'}>
               <Button
                 data-testid={'advoice-generate-speech'}
