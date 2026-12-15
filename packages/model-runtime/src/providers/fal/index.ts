@@ -28,6 +28,11 @@ const log = debug('lobe-image:fal');
 // (verified on the live fal OpenAPI schema 2026-09-12 — `fal-ai/ideogram/v4` 404s, `ideogram/v4`
 // is the real endpoint id).
 // `google/` hosts Nano Banana 3 (`google/nano-banana-3`, verified on fal 2026-12-08).
+// The December 2026 refresh (FLUX 3 / 3.1 Video, Seedream 5.5, Seedance 2.5, Qwen Image 3,
+// HappyWan, Kling 4.0, Eleven v4) lives under vendor namespaces too (verified on the live
+// fal OpenAPI schemas 2026-12-15). These are listed per model family, not as bare
+// `bytedance/` or `elevenlabs/`, because older bare ids such as `bytedance/seedream/v4`
+// still rely on getting the `fal-ai/` prefix.
 const FAL_ENDPOINT_NAMESPACES = [
   'fal-ai/',
   'openai/',
@@ -36,6 +41,13 @@ const FAL_ENDPOINT_NAMESPACES = [
   'decart/',
   'ideogram/',
   'google/',
+  'blackforestlabs/',
+  'bytedance/seedream/v5',
+  'bytedance/seedance-2.5/',
+  'alibaba/qwen-image-3',
+  'alibaba/happy-wan/',
+  'kling/v4',
+  'elevenlabs/tts/eleven-v4',
 ];
 const resolveFalEndpoint = (model: string) =>
   FAL_ENDPOINT_NAMESPACES.some((ns) => model.startsWith(ns)) ? model : `fal-ai/${model}`;
@@ -78,13 +90,16 @@ const describeFalValidationError = (error: unknown): string | undefined => {
 // differ from the Veo-style ones: duration is an integer, the text-to-video and
 // image-to-video variants are separate endpoints, and they accept a start/end
 // frame pair plus a `prompt_expansion_mode`.
-const isFalH3Endpoint = (endpoint: string) => /^minimax\/h3(?:-max)?(?:\/|$)/.test(endpoint);
+const isFalH3Endpoint = (endpoint: string) =>
+  /^minimax\/h3(?:-max(?:-turbo)?)?(?:\/|$)/.test(endpoint);
 
 // Veo 3.1 / Veo 3.1 Fast on fal. Text-to-video and image-to-video are separate
 // endpoints, same as H3 above; unlike H3, the image-to-video variant still takes
 // `aspect_ratio`, but only the "auto" value (fal derives the real ratio from the
 // attached frame — verified against the live fal OpenAPI schema 2026-09-23).
-const isFalVeoEndpoint = (endpoint: string) => /^fal-ai\/veo3\.1(?:\/fast)?$/.test(endpoint);
+// Veo 3.1 Lite shares the same shape and also takes `generate_audio`.
+const isFalVeoEndpoint = (endpoint: string) =>
+  /^fal-ai\/veo3\.1(?:\/(?:fast|lite))?$/.test(endpoint);
 
 const buildFalVeoVideoInput = (
   endpoint: string,
@@ -104,9 +119,104 @@ const buildFalVeoVideoInput = (
   if (params.duration) input.duration = `${params.duration}s`;
   if (params.resolution) input.resolution = params.resolution;
   if (params.seed !== null && params.seed !== undefined) input.seed = params.seed;
+  if (endpoint.endsWith('/lite') && typeof params.generateAudio === 'boolean')
+    input.generate_audio = params.generateAudio;
 
   return { endpoint: resolvedEndpoint, input };
 };
+
+// December 2026 video refresh. Each family splits text-to-video and
+// image-to-video into separate fal endpoints; the card id is the shared prefix
+// and the runtime appends the task from whether a start frame is attached.
+// Field names verified against the live fal OpenAPI schemas 2026-12-15.
+const isFalKling4Endpoint = (endpoint: string) => /^kling\/v4(?:\/|$)/.test(endpoint);
+const isFalSeedance25Endpoint = (endpoint: string) =>
+  /^bytedance\/seedance-2\.5\/us(?:\/|$)/.test(endpoint);
+const isFalHappyWanEndpoint = (endpoint: string) =>
+  /^alibaba\/happy-wan\/us\/prime(?:\/|$)/.test(endpoint);
+const isFalFlux31VideoEndpoint = (endpoint: string) =>
+  /^blackforestlabs\/flux-3\.1(?:\/|$)/.test(endpoint);
+export const isFalDec2026VideoEndpoint = (endpoint: string) =>
+  isFalKling4Endpoint(endpoint) ||
+  isFalSeedance25Endpoint(endpoint) ||
+  isFalHappyWanEndpoint(endpoint) ||
+  isFalFlux31VideoEndpoint(endpoint);
+
+const clampInt = (value: unknown, min: number, max: number): number | undefined => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return Math.min(max, Math.max(min, Math.round(value)));
+};
+
+export const buildFalDec2026VideoInput = (
+  endpoint: string,
+  params: CreateVideoPayload['params'],
+): { endpoint: string; input: Record<string, unknown> } => {
+  const p = params as CreateVideoPayload['params'] & {
+    endImageUrl?: string | null;
+    generateAudio?: boolean;
+    imageUrls?: string[];
+  };
+  const hasStartFrame = nonEmptyString(p.imageUrl);
+  const hasEndFrame = nonEmptyString(p.endImageUrl);
+  const input: Record<string, unknown> = { prompt: p.prompt };
+
+  // HappyWan reference-to-video: a dedicated card, references only.
+  if (isFalHappyWanEndpoint(endpoint) && endpoint.endsWith('/reference-to-video')) {
+    const refs = [p.imageUrl, ...(p.imageUrls ?? [])].filter(nonEmptyString);
+    const unique = [...new Set(refs)].slice(0, 50);
+    if (unique.length > 0) input.reference_image_urls = unique;
+    const duration = clampInt(p.duration, 2, 45);
+    if (duration !== undefined) input.duration = duration;
+    if (p.resolution) input.resolution = p.resolution;
+    if (p.aspectRatio) input.aspect_ratio = p.aspectRatio;
+    if (typeof p.generateAudio === 'boolean') input.audio = p.generateAudio;
+    return { endpoint, input };
+  }
+
+  const base = endpoint.replace(/\/(?:text|image)-to-video$/, '');
+  const resolvedEndpoint = `${base}/${hasStartFrame ? 'image' : 'text'}-to-video`;
+
+  if (isFalKling4Endpoint(base)) {
+    const duration = clampInt(p.duration, 3, 30);
+    if (duration !== undefined) input.duration = duration;
+    if (p.resolution) input.resolution = p.resolution;
+    if (hasStartFrame) {
+      input.start_image_url = p.imageUrl;
+      if (hasEndFrame) input.end_image_url = p.endImageUrl;
+    } else if (p.aspectRatio) {
+      input.aspect_ratio = p.aspectRatio;
+    }
+  } else if (isFalSeedance25Endpoint(base)) {
+    // Duration is a string enum "4".."30" without the "s" suffix.
+    const duration = clampInt(p.duration, 4, 30);
+    if (duration !== undefined) input.duration = String(duration);
+    if (p.resolution) input.resolution = p.resolution;
+    if (p.aspectRatio) input.aspect_ratio = p.aspectRatio;
+    if (typeof p.generateAudio === 'boolean') input.generate_audio = p.generateAudio;
+    if (hasStartFrame) {
+      input.image_url = p.imageUrl;
+      if (hasEndFrame) input.end_image_url = p.endImageUrl;
+    }
+  } else if (isFalHappyWanEndpoint(base)) {
+    const duration = clampInt(p.duration, 2, 45);
+    if (duration !== undefined) input.duration = duration;
+    if (p.resolution) input.resolution = p.resolution;
+    if (p.aspectRatio) input.aspect_ratio = p.aspectRatio;
+    if (typeof p.generateAudio === 'boolean') input.audio = p.generateAudio;
+    if (hasStartFrame) {
+      input.start_image_url = p.imageUrl;
+      if (hasEndFrame) input.end_image_url = p.endImageUrl;
+    }
+  } else {
+    // FLUX 3.1 Video: no duration field; resolution is text-to-video only.
+    if (p.aspectRatio) input.aspect_ratio = p.aspectRatio;
+    if (hasStartFrame) input.image_url = p.imageUrl;
+    else if (p.resolution) input.resolution = p.resolution;
+  }
+
+  return { endpoint: resolvedEndpoint, input };
+};
+
 const H3_DURATION_MIN = 5;
 const H3_DURATION_MAX = 15;
 const H3_PROMPT_EXPANSION_MODES = new Set(['balanced', 'quality']);
@@ -330,6 +440,23 @@ const FAL_AUDIO_BUILDERS: [
     },
   ],
   [
+    // Eleven v4 (`elevenlabs/tts/eleven-v4`): no SSML and no speed/style
+    // fields. Turn the Ad Voice `<break>` tags into an ellipsis, which v4 reads
+    // as a natural pause, instead of having it read the tag aloud.
+    (e) => e.startsWith('elevenlabs/tts/'),
+    ({ input, voice, params = {} }) => {
+      const body: Record<string, unknown> = {
+        text: input.replaceAll(ELEVENLABS_BREAK_TAG, '...'),
+      };
+      if (voice) body.voice = voice;
+      if (typeof params.stability === 'number') body.stability = params.stability;
+      if (typeof params.similarityBoost === 'number')
+        body.similarity_boost = params.similarityBoost;
+      if (typeof params.languageCode === 'string') body.language_code = params.languageCode;
+      return body;
+    },
+  ],
+  [
     (e) => e.startsWith('fal-ai/minimax/speech'),
     ({ input, voice, params = {} }) => {
       const voice_setting: Record<string, unknown> = {};
@@ -476,9 +603,16 @@ export class LobeFalAI implements LobeRuntimeAI {
     let endpoint = resolveFalEndpoint(requestModel);
     const hasImageUrls = (params.imageUrls?.length ?? 0) > 0;
     if (
-      ['fal-ai/bytedance/seedream/v', 'fal-ai/hunyuan-image/v'].some((m) => endpoint.startsWith(m))
+      [
+        'fal-ai/bytedance/seedream/v',
+        'fal-ai/hunyuan-image/v',
+        'bytedance/seedream/v5',
+        'alibaba/qwen-image-3',
+      ].some((m) => endpoint.startsWith(m))
     ) {
       endpoint += hasImageUrls ? '/edit' : '/text-to-image';
+    } else if (endpoint === 'blackforestlabs/flux-3') {
+      endpoint += hasImageUrls ? '/edit-image' : '/text-to-image';
     } else if (
       [
         'fal-ai/nano-banana',
@@ -545,6 +679,8 @@ export class LobeFalAI implements LobeRuntimeAI {
       input = buildFalVideoRestyleInput(endpoint, params as Record<string, unknown>);
     } else if (isFalVeoEndpoint(endpoint)) {
       ({ endpoint, input } = buildFalVeoVideoInput(endpoint, params));
+    } else if (isFalDec2026VideoEndpoint(endpoint)) {
+      ({ endpoint, input } = buildFalDec2026VideoInput(endpoint, params));
     } else {
       input = { prompt: params.prompt };
       if (params.aspectRatio) input.aspect_ratio = params.aspectRatio;

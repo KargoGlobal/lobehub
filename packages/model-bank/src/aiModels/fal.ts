@@ -104,6 +104,78 @@ export const nanoBanana3FalParamsSchema: ModelParamsSchema = {
   webSearch: { default: false },
 };
 
+// FLUX 3 on fal (blackforestlabs/flux-3/text-to-image and /edit-image, schema
+// checked 2026-12-15). Literal aspect ratios plus resolution tiers; reference
+// images route to /edit-image (up to 10).
+export const flux3FalParamsSchema: ModelParamsSchema = {
+  aspectRatio: {
+    default: 'auto',
+    enum: [
+      'auto',
+      '21:9',
+      '2:1',
+      '16:9',
+      '3:2',
+      '7:5',
+      '4:3',
+      '5:4',
+      '1:1',
+      '4:5',
+      '3:4',
+      '5:7',
+      '2:3',
+      '9:16',
+      '1:2',
+    ],
+  },
+  imageUrls: { default: [], maxCount: 10 },
+  prompt: { default: '' },
+  resolution: {
+    default: '1k',
+    enum: ['768sq', '1k', '1.5k', '2k', '4k'],
+  },
+};
+
+// Qwen Image 3 on fal (alibaba/qwen-image-3/text-to-image and /edit, schema
+// checked 2026-12-15). Takes `image_size` presets; references route to /edit.
+export const qwenImage3FalParamsSchema: ModelParamsSchema = {
+  imageUrls: { default: [], maxCount: 10 },
+  prompt: { default: '' },
+  seed: { default: null },
+  size: {
+    default: 'square_hd',
+    enum: [
+      'square_hd',
+      'square',
+      'portrait_4_3',
+      'portrait_16_9',
+      'landscape_4_3',
+      'landscape_16_9',
+    ],
+  },
+};
+
+// Seedream 5.5 on fal (bytedance/seedream/v5.5/text-to-image and /edit, schema
+// checked 2026-12-15). `image_size` presets; total pixels must be at least
+// 921,600, so the 512px `square` preset is left out.
+export const seedream55FalParamsSchema: ModelParamsSchema = {
+  imageUrls: { default: [], maxCount: 10, maxFileSize: 10 * 1024 * 1024 },
+  prompt: { default: '' },
+  size: {
+    default: 'auto_2K',
+    enum: [
+      'auto_2K',
+      'auto_1.5K',
+      'auto_1K',
+      'square_hd',
+      'portrait_4_3',
+      'portrait_16_9',
+      'landscape_4_3',
+      'landscape_16_9',
+    ],
+  },
+};
+
 export const huanyuanImageParamsSchema: ModelParamsSchema = {
   cfg: { default: 7.5, max: 20, min: 1, step: 0.1 },
   prompt: { default: '' },
@@ -123,6 +195,51 @@ export const huanyuanImageParamsSchema: ModelParamsSchema = {
 };
 
 const falImageModels: AIImageModelCard[] = [
+  {
+    description:
+      'FLUX 3 from Black Forest Labs, served via fal: photoreal generation and reference-based editing (up to 10 images) with native output up to 4K.',
+    displayName: 'FLUX 3',
+    enabled: true,
+    id: 'blackforestlabs/flux-3',
+    organization: 'Black Forest Labs',
+    parameters: flux3FalParamsSchema,
+    pricing: {
+      // fal list price at the 1k default; 768sq $0.041, 1.5k $0.07, 2k $0.10, 4k $0.607.
+      units: [{ name: 'imageGeneration', rate: 0.048, strategy: 'fixed', unit: 'image' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'image',
+  },
+  {
+    description:
+      'Seedream 5.5 from ByteDance Seed, served via fal: high-fidelity generation and multi-image editing up to 4K.',
+    displayName: 'Seedream 5.5',
+    enabled: true,
+    id: 'bytedance/seedream/v5.5',
+    organization: 'ByteDance',
+    parameters: seedream55FalParamsSchema,
+    pricing: {
+      // fal list price at the 2K default; 1K/1.5K $0.03, 4K $0.1185.
+      units: [{ name: 'imageGeneration', rate: 0.0525, strategy: 'fixed', unit: 'image' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'image',
+  },
+  {
+    description:
+      'Qwen Image 3 from Alibaba, served via fal: strong text rendering and prompt following, with reference-image editing in the same model.',
+    displayName: 'Qwen Image 3',
+    enabled: true,
+    id: 'alibaba/qwen-image-3',
+    organization: 'Qwen',
+    parameters: qwenImage3FalParamsSchema,
+    pricing: {
+      // fal list price at 1K; 2K is $0.075.
+      units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'image',
+  },
   {
     description:
       'Nano Banana 3 is Google’s newest image model, served via fal: precise object edits, recolor by hex code, font control, text translation inside images, multi-image references, and 1K/2K output with 4K/8K upscale.',
@@ -169,7 +286,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'Nano Banana is Google’s newest, fastest, and most efficient native multimodal model, enabling image generation and editing through conversation.',
     displayName: 'Nano Banana',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/nano-banana',
     parameters: {
       imageUrls: { default: [], maxCount: 10 },
@@ -187,7 +304,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'Seedream 4.0 is an image generation model from ByteDance Seed, supporting text and image inputs with highly controllable, high-quality image generation. It generates images from text prompts.',
     displayName: 'Seedream 4.0',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/bytedance/seedream/v4',
     parameters: {
       height: { default: 1024, max: 4096, min: 1024, step: 1 },
@@ -207,7 +324,7 @@ const falImageModels: AIImageModelCard[] = [
   {
     description: 'A powerful native multimodal image generation model.',
     displayName: 'HunyuanImage 3.0',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/hunyuan-image/v3',
     parameters: huanyuanImageParamsSchema,
     pricing: {
@@ -219,7 +336,7 @@ const falImageModels: AIImageModelCard[] = [
   {
     description: 'FLUX.1 model focused on image editing, supporting text and image inputs.',
     displayName: 'FLUX.1 Kontext [dev]',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/flux-kontext/dev',
     parameters: {
       imageUrl: { default: null },
@@ -237,7 +354,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'FLUX.1 Kontext [pro] accepts text and reference images as input, enabling targeted local edits and complex global scene transformations.',
     displayName: 'FLUX.1 Kontext [pro]',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/flux-pro/kontext',
     parameters: {
       aspectRatio: {
@@ -258,7 +375,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'FLUX.1 [schnell] is a 12B-parameter image generation model built for fast, high-quality output.',
     displayName: 'FLUX.1 Schnell',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/flux/schnell',
     parameters: fluxSchnellParamsSchema,
     pricing: {
@@ -271,7 +388,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'Flux Krea [dev] is an image generation model with an aesthetic bias toward more realistic, natural images.',
     displayName: 'FLUX.1 Krea [dev]',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/flux/krea',
     parameters: fluxKreaParamsSchema,
     pricing: {
@@ -283,7 +400,7 @@ const falImageModels: AIImageModelCard[] = [
   {
     description: 'High-quality image generation model from Google.',
     displayName: 'Imagen 4',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/imagen4/preview',
     organization: 'Deepmind',
     parameters: {
@@ -304,7 +421,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'A professional image editing model from the Qwen team that supports semantic and appearance edits, precisely edits Chinese and English text, and enables high-quality edits such as style transfer and object rotation.',
     displayName: 'Qwen Edit',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/qwen-image-edit',
     parameters: qwenEditParamsSchema,
     pricing: {
@@ -317,7 +434,7 @@ const falImageModels: AIImageModelCard[] = [
     description:
       'A powerful image generation model from the Qwen team with impressive Chinese text rendering and diverse visual styles.',
     displayName: 'Qwen Image',
-    enabled: true,
+    enabled: false,
     id: 'fal-ai/qwen-image',
     parameters: qwenImageParamsSchema,
     pricing: {
@@ -556,6 +673,174 @@ const falVideoModels: AIVideoModelCard[] = [
   },
 ];
 
+// Veo 3.1 Lite on fal (`fal-ai/veo3.1/lite` and `/image-to-video`, schema
+// checked 2026-12-15): same 4/6/8s durations as Veo 3.1 but tops out at 1080p,
+// and audio can be turned off for a lower rate.
+const falVeoLiteParamsSchema: VideoModelParamsSchema = {
+  ...falVideoParamsSchema,
+  generateAudio: { default: true },
+  resolution: { default: '720p', enum: ['720p', '1080p'] },
+};
+
+// Kling 4.0 on fal (`kling/v4/text-to-video` and `/image-to-video`, schema
+// checked 2026-12-15). Integer 3-30s; aspect ratio only applies to
+// text-to-video (image-to-video follows the start frame). No seed.
+const kling4ParamsSchema: VideoModelParamsSchema = {
+  aspectRatio: { default: '16:9', enum: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'] },
+  duration: { default: 5, max: 30, min: 3, step: 1 },
+  endImageUrl: { default: null, requiresImageUrl: true },
+  imageUrl: { default: null },
+  prompt: { default: '' },
+  resolution: { default: '1080p', enum: ['720p', '1080p', '4k'] },
+};
+
+// Seedance 2.5 (US) on fal (`bytedance/seedance-2.5/us/text-to-video` and
+// `/image-to-video`, schema checked 2026-12-15). Duration is a string enum
+// "4".."30" (no "s" suffix); native audio on by default.
+const seedance25ParamsSchema: VideoModelParamsSchema = {
+  aspectRatio: { default: '16:9', enum: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] },
+  duration: { default: 8, max: 30, min: 4, step: 1 },
+  endImageUrl: { default: null, requiresImageUrl: true },
+  generateAudio: { default: true },
+  imageUrl: { default: null },
+  prompt: { default: '' },
+  resolution: { default: '720p', enum: ['480p', '720p', '1080p', '4k'] },
+};
+
+// HappyWan Prime (US) on fal (`alibaba/happy-wan/us/prime/*`, schema checked
+// 2026-12-15): long single-pass scenes, integer 2-45s, optional native audio.
+const happyWanParamsSchema: VideoModelParamsSchema = {
+  aspectRatio: {
+    default: 'adaptive',
+    enum: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+  },
+  duration: { default: 8, max: 45, min: 2, step: 1 },
+  endImageUrl: { default: null, requiresImageUrl: true },
+  generateAudio: { default: true },
+  imageUrl: { default: null },
+  prompt: { default: '' },
+  resolution: { default: '1080p', enum: ['480p', '720p', '1080p'] },
+};
+
+// HappyWan reference-to-video: subject/style reference images the scene must
+// stay faithful to (fal accepts up to 50; the picker caps at 10).
+const happyWanReferenceParamsSchema: VideoModelParamsSchema = {
+  aspectRatio: happyWanParamsSchema.aspectRatio,
+  duration: happyWanParamsSchema.duration,
+  generateAudio: { default: true },
+  imageUrls: { default: [], maxCount: 10 },
+  prompt: { default: '' },
+  resolution: happyWanParamsSchema.resolution,
+};
+
+// FLUX 3.1 Video on fal (`blackforestlabs/flux-3.1/text-to-video` and
+// `/image-to-video`, schema checked 2026-12-15). The schema has no duration
+// field; resolution only applies to text-to-video.
+const flux31VideoParamsSchema: VideoModelParamsSchema = {
+  aspectRatio: {
+    default: 'auto',
+    enum: ['auto', '21:9', '2:1', '16:9', '4:3', '1:1', '3:4', '9:16', '9:21'],
+  },
+  imageUrl: { default: null },
+  prompt: { default: '' },
+  resolution: { default: '1080p', enum: ['720p', '1080p', '1440p', '2160p'] },
+};
+
+// Video models added in the December 2026 refresh. Each card covers the
+// text-to-video and image-to-video endpoints; the runtime picks one from
+// whether a start frame is attached. Prices are fal list prices (2026-12-15).
+const falVideoModelsDec2026: AIVideoModelCard[] = [
+  {
+    description:
+      'Kling 4.0 served via fal: 3–30s clips up to 4K with start/end-frame control and strong motion realism.',
+    displayName: 'Kling 4.0',
+    enabled: true,
+    id: 'kling/v4',
+    organization: 'Kuaishou',
+    parameters: kling4ParamsSchema,
+    pricing: {
+      // 1080p default; 720p $0.157/s, 4K $0.549/s.
+      units: [{ name: 'videoGeneration', rate: 0.235, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+  {
+    description:
+      'Seedance 2.5 from ByteDance served via fal: 4–30s clips up to 4K with native audio and start/end-frame control. Premium-priced.',
+    displayName: 'Seedance 2.5',
+    enabled: true,
+    id: 'bytedance/seedance-2.5/us',
+    organization: 'ByteDance',
+    parameters: seedance25ParamsSchema,
+    pricing: {
+      // 720p default; 480p $0.2205/s, 1080p $1.164/s, 4K $1.84/s.
+      units: [{ name: 'videoGeneration', rate: 0.473, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+  {
+    description:
+      'HappyWan Prime from Alibaba served via fal: long single-pass scenes up to 45s that keep characters and settings consistent, with optional native audio.',
+    displayName: 'HappyWan',
+    enabled: true,
+    id: 'alibaba/happy-wan/us/prime',
+    organization: 'Alibaba',
+    parameters: happyWanParamsSchema,
+    pricing: {
+      // 1080p default; 480p $0.068/s, 720p $0.14/s.
+      units: [{ name: 'videoGeneration', rate: 0.28, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+  {
+    description:
+      'HappyWan Prime reference-to-video served via fal: attach product, character or style references and the scene stays faithful to them.',
+    displayName: 'HappyWan Reference',
+    enabled: true,
+    id: 'alibaba/happy-wan/us/prime/reference-to-video',
+    organization: 'Alibaba',
+    parameters: happyWanReferenceParamsSchema,
+    pricing: {
+      units: [{ name: 'videoGeneration', rate: 0.28, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+  {
+    description:
+      'FLUX 3.1 Video from Black Forest Labs served via fal: text or image to video with sound, up to 4K (2160p).',
+    displayName: 'FLUX 3.1 Video',
+    enabled: true,
+    id: 'blackforestlabs/flux-3.1',
+    organization: 'Black Forest Labs',
+    parameters: flux31VideoParamsSchema,
+    pricing: {
+      // 1080p default; 720p $0.12/s, 1440p $0.28/s, 2160p $0.41/s.
+      units: [{ name: 'videoGeneration', rate: 0.22, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+  {
+    description:
+      'Veo 3.1 Lite served via fal: the lowest-cost Veo tier for drafts and iteration, 720p/1080p with optional audio.',
+    displayName: 'Veo 3.1 Lite',
+    enabled: true,
+    id: 'fal-ai/veo3.1/lite',
+    organization: 'Deepmind',
+    parameters: falVeoLiteParamsSchema,
+    pricing: {
+      // 720p with audio; 1080p with audio $0.08/s, audio off $0.03-0.05/s.
+      units: [{ name: 'videoGeneration', rate: 0.05, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'video',
+  },
+];
+
 // MiniMax H3 Max via fal. One card covers both fal endpoints
 // (`minimax/h3-max/text-to-video` and `minimax/h3-max/image-to-video`): the
 // runtime picks the endpoint from whether a start frame is attached. Camera
@@ -630,6 +915,21 @@ const falH3VideoModels: AIVideoModelCard[] = [
       units: [{ name: 'videoGeneration', rate: 0.16, strategy: 'fixed', unit: 'second' }],
     },
     releasedAt: '2026-09-02',
+    type: 'video',
+  },
+  {
+    description:
+      'MiniMax H3 Max Turbo served via fal: the faster, half-price H3 Max for concepting, same start/end-frame control and camera language.',
+    displayName: 'MiniMax H3 Max Turbo',
+    enabled: true,
+    id: 'minimax/h3-max-turbo',
+    organization: 'MiniMax',
+    parameters: h3MaxParamsSchema,
+    pricing: {
+      // fal list price at the 1080P default; 768P is 0.04/s and 480P 0.025/s.
+      units: [{ name: 'videoGeneration', rate: 0.08, strategy: 'fixed', unit: 'second' }],
+    },
+    releasedAt: '2026-12-15',
     type: 'video',
   },
 ];
@@ -728,6 +1028,20 @@ const falVideoRestyleModels: AIVideoModelCard[] = [
 export const falAudioModels: AITTSModelCard[] = [
   {
     description:
+      'ElevenLabs Eleven v4 via fal: the most expressive ElevenLabs voice model, 90+ languages, ' +
+      'stock voice library. $0.08 per 1,000 characters.',
+    displayName: 'ElevenLabs v4',
+    enabled: false,
+    id: 'elevenlabs/tts/eleven-v4',
+    organization: 'ElevenLabs',
+    pricing: {
+      units: [{ name: 'textInput', rate: 80, strategy: 'fixed', unit: 'millionCharacters' }],
+    },
+    releasedAt: '2026-12-15',
+    type: 'tts',
+  },
+  {
+    description:
       'ElevenLabs Turbo v2.5 via fal: fast, natural English-first voiceover with the stock ' +
       'ElevenLabs voice library. $0.05 per 1,000 characters.',
     displayName: 'ElevenLabs Turbo v2.5',
@@ -786,6 +1100,7 @@ export const falAudioModels: AITTSModelCard[] = [
 
 export const allModels = [
   ...falImageModels,
+  ...falVideoModelsDec2026,
   ...falVideoModels,
   ...falH3VideoModels,
   ...falAvatarVideoModels,
