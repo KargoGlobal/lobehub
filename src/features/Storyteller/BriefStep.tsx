@@ -1,9 +1,9 @@
 'use client';
 
 import { Flexbox } from '@lobehub/ui';
-import { Button, Segmented, Select, Text, TextArea } from '@lobehub/ui/base-ui';
+import { Alert, Button, Segmented, Select, Text, TextArea } from '@lobehub/ui/base-ui';
 import { ImagePlus } from 'lucide-react';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useBrandKits } from '@/features/BrandKit';
@@ -14,11 +14,13 @@ import {
   type StoryBrand,
   type StoryLength,
 } from '@/libs/storyteller/types';
+import type { BrandKit } from '@/types/user/settings/image';
 
 import Field from './Field';
 import ProjectList from './ProjectList';
 import { useStoryStore } from './store';
 import { styles } from './style';
+import { useErrorText } from './useErrorText';
 import { useImageUpload } from './useImageUpload';
 
 const HEX = /^#[\da-f]{6}$/i;
@@ -28,30 +30,40 @@ const BriefStep = memo<{ onOpen: (id: string) => void }>(({ onOpen }) => {
   const { t } = useTranslation('storyteller');
   const actions = useStoryStore((s) => s.actions);
   const brief = useStoryStore((s) => s.project?.brief);
+  const storyKey = useStoryStore((s) => s.key);
+  const errorText = useErrorText();
   const failure = useStoryStore((s) => s.errors.describe);
+  const missing = useStoryStore((s) => s.config?.missingProviders);
   const { activeKit, kits } = useBrandKits();
-  const [kitId, setKitId] = useState(activeKit?.id ?? NO_KIT);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const { upload, uploading } = useImageUpload((photoUrl) => actions.editBrief({ photoUrl }));
 
-  const kit = kits.find((k) => k.id === kitId);
+  const kitId = kits.find((k) => k.name === brief?.brand?.name)?.id ?? NO_KIT;
+  const applyKit = useCallback(
+    (kit?: BrandKit) => {
+      const brand: StoryBrand | undefined = kit && {
+        colors: kit.colors ?? [],
+        logoUrl: kit.logoUrl,
+        name: kit.name,
+        notes: [kit.toneOfVoice, kit.styleNotes].filter(Boolean).join('\n') || undefined,
+      };
+      actions.editBrief({ brand });
+      const color = brand?.colors.find((c) => HEX.test(c));
+      if (color) actions.editFinish({ endCardColor: color });
+    },
+    [actions],
+  );
+  // A new brief starts with the kit in use. One already begun keeps what was chosen for it.
   useEffect(() => {
-    const brand: StoryBrand | undefined = kit && {
-      colors: kit.colors ?? [],
-      logoUrl: kit.logoUrl,
-      name: kit.name,
-      notes: [kit.toneOfVoice, kit.styleNotes].filter(Boolean).join('\n') || undefined,
-    };
-    const state = useStoryStore.getState();
-    if (!state.project || (!brand && !state.project.brief.brand)) return;
-    actions.editBrief({ brand });
-    const color = brand?.colors.find((c) => HEX.test(c));
-    if (color) actions.editFinish({ endCardColor: color });
-  }, [actions, kit]);
+    const { project } = useStoryStore.getState();
+    if (!activeKit || !project || project.id) return;
+    const { brand, photoUrl, text } = project.brief;
+    if (!brand && !photoUrl && !text) applyKit(activeKit);
+  }, [activeKit, applyKit, storyKey]);
 
   if (!brief) return null;
-  const ready = Boolean(brief.photoUrl && brief.text.trim()) && !uploading;
+  const ready = Boolean(brief.photoUrl && brief.text.trim()) && !uploading && !missing?.length;
 
   return (
     <div className={styles.scroll}>
@@ -62,6 +74,14 @@ const BriefStep = memo<{ onOpen: (id: string) => void }>(({ onOpen }) => {
           </Text>
           <Text type={'secondary'}>{t('brief.subtitle')}</Text>
         </Flexbox>
+
+        {Boolean(missing?.length) && (
+          <Alert
+            description={t('error.noKeyDesc', { providers: missing?.join(', ') })}
+            title={t('error.noKey')}
+            type={'warning'}
+          />
+        )}
 
         <Flexbox horizontal gap={24} wrap={'wrap'}>
           <Flexbox flex={'1 1 280px'}>
@@ -155,14 +175,14 @@ const BriefStep = memo<{ onOpen: (id: string) => void }>(({ onOpen }) => {
                       { label: t('brief.brandKitNone'), value: NO_KIT },
                       ...kits.map((k) => ({ label: k.name, value: k.id })),
                     ]}
-                    onChange={(v) => setKitId(String(v))}
+                    onChange={(v) => applyKit(kits.find((k) => k.id === v))}
                   />
                 </Field>
               )}
             </Flexbox>
             {failure && (
               <Text role={'alert'} type={'danger'}>
-                {failure}
+                {errorText(failure)}
               </Text>
             )}
             <div>

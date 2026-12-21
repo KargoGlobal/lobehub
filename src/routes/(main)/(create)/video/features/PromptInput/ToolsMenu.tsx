@@ -1,13 +1,12 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import { Clapperboard, Film, ListVideo, Mic, Sparkles, Wand2, Wrench } from 'lucide-react';
+import { Clapperboard, Film, Mic, Sparkles, Wand2, Wrench } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Action from '@/features/ChatInput/ActionBar/components/Action';
 import type { ActionDropdownMenuItems } from '@/features/ChatInput/ActionBar/components/ActionDropdown';
-import { useWorkspaceAwareNavigate } from '@/features/Workspace/useWorkspaceAwareNavigate';
 import AdVoiceAction from '@/routes/(main)/(create)/video/features/AdVoice';
 import AutoAnimateAction, {
   useAutoAnimateAvailability,
@@ -44,7 +43,6 @@ interface ToolSpec {
  */
 const ToolsMenu = memo(() => {
   const { t } = useTranslation(['video', 'storyteller']);
-  const navigate = useWorkspaceAwareNavigate();
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
 
   const autoAnimateAvailable = useAutoAnimateAvailability();
@@ -67,13 +65,6 @@ const ToolsMenu = memo(() => {
         id: 'cameraDirector',
         reasonKey: 'tools.unavailable.h3Family',
         titleKey: 'cameraDirector.title',
-      },
-      {
-        available: true,
-        descKey: 'storyteller:toolbar.entryDesc',
-        icon: ListVideo,
-        id: 'storyteller',
-        titleKey: 'storyteller:toolbar.entry',
       },
       {
         available: true,
@@ -112,12 +103,10 @@ const ToolsMenu = memo(() => {
         label: t(tool.titleKey as any),
         onClick: () => {
           if (!tool.available) return;
-          // A page of its own rather than a dialog.
-          if (tool.id === 'storyteller') void navigate('/video/storyteller');
-          else setActiveTool(tool.id);
+          setActiveTool(tool.id);
         },
       })),
-    [navigate, tools, t],
+    [tools, t],
   );
 
   const closeActiveTool = (open: boolean) => {

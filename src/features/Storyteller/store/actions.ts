@@ -39,7 +39,7 @@ const readDuration = (url: string) =>
 export class StoryActions extends StoryEditing {
   open = async (id: string) => {
     if (this.get().project?.id === id) return;
-    await this.flush();
+    if (!(await this.leave())) throw new Error('Not saved');
     this.load(await storytellerService.getProject(id));
     this.resume();
   };
@@ -180,6 +180,7 @@ export class StoryActions extends StoryEditing {
         .map((s) => s.id);
     if (wanted.length === 0) return;
     await this.routeShots(wanted);
+    if (this.get().key !== key) return;
     await Promise.all(
       wanted.map((id) => this.run(`clip:${id}`, key, () => this.makeClip(key, id))),
     );
@@ -201,11 +202,27 @@ export class StoryActions extends StoryEditing {
   protected creatingTopic?: Promise<string>;
 
   protected makeClip = async (key: number, shotId: string) => {
+    const made: string[] = [];
+    try {
+      await this.makeUsableClip(key, shotId, made);
+    } finally {
+      // Redrawing the still took the first clip out of the cut. With no better one, it goes back.
+      this.patchShotState(key, shotId, (s) => {
+        const last = s.takes.findLast((t) => made.includes(t.id) && t.status === 'success');
+        return s.selectedTakeId || !last ? {} : { selectedTakeId: last.id };
+      });
+    }
+  };
+
+  protected makeUsableClip = async (key: number, shotId: string, made: string[]) => {
     let quote = this.quotes()[shotId]?.quote;
     let motion: string | undefined;
     for (let attempt = 0; attempt <= MAX_AUTO_REPAIRS; attempt++) {
       if (!quote) throw new Error('No enabled video model can make a shot this long');
-      const take = await this.submit(key, shotId, quote, motion);
+      const order = this.submit(key, shotId, quote, motion);
+      this.ordering.add(order);
+      const take = await order.finally(() => this.ordering.delete(order));
+      made.push(take.id);
       const done = await this.follow(key, shotId, take);
       if (!done?.check || done.check.usable || attempt === MAX_AUTO_REPAIRS) return;
 
@@ -213,6 +230,7 @@ export class StoryActions extends StoryEditing {
       const { project } = this.get();
       if (this.get().key !== key || !project) return;
       if (repair === 'frame') {
+        if (shotState(project, shotId).frameUploaded) return;
         if (!(await this.drawFrame(shotId, revisedText || done.check.issues.join(' ')))) return;
       } else if (repair === 'model') {
         const current = quote;
@@ -360,28 +378,32 @@ export class StoryActions extends StoryEditing {
 
   /** Everything still missing (voice, music, end card, clips), then the cut. */
   produce = async () => {
-    const { project } = this.get();
+    const { key, project } = this.get();
     if (!project?.board) return;
-    await Promise.all([this.prepareSound(), this.prepareEndCard()]);
+    // Clips cost the most, so they wait until the rest is known to work.
+    const ready = await Promise.all([this.prepareSound(), this.prepareEndCard()]);
+    if (ready.includes(false) || this.get().key !== key) return;
     await this.makeClips();
+    if (this.get().key !== key) return;
     const now = this.get().project;
     if (now?.board?.shots.every((s) => selectedTake(shotState(now, s.id)))) await this.finish();
   };
 
-  protected prepareSound = async () => {
+  protected prepareSound = async (): Promise<boolean> => {
     const { project } = this.get();
-    if (!project) return;
+    if (!project) return true;
     const { audio, board } = project;
-    await Promise.all([
-      audio.voiceUrl && audio.voiceFor === voiceKey(project) ? undefined : this.makeVoice(),
-      audio.musicUrl && audio.musicFor === board?.musicId ? undefined : this.makeMusic(),
+    const made = await Promise.all([
+      (audio.voiceUrl && audio.voiceFor === voiceKey(project)) || this.makeVoice(),
+      (audio.musicUrl && audio.musicFor === board?.musicId) || this.makeMusic(),
     ]);
+    return made.every(Boolean);
   };
 
-  protected prepareEndCard = async () => {
+  protected prepareEndCard = async (): Promise<boolean> => {
     const { project } = this.get();
-    if (!project || project.finish.endCardFor === endCardKey(project)) return;
-    await this.drawEndCard();
+    if (!project || project.finish.endCardFor === endCardKey(project)) return true;
+    return this.drawEndCard();
   };
 
   /** Cuts the spot from what is there. Shots without a clip hold their still. */

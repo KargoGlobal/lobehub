@@ -8,6 +8,7 @@ import EmptyNavItem from '@/features/NavPanel/components/EmptyNavItem';
 import { useUserStore } from '@/store/user';
 import { authSelectors } from '@/store/user/slices/auth/selectors';
 
+import { useOpenGenerationPage } from '../../useOpenGenerationPage';
 import TopicItem from './Item';
 import { useGenerationTopicContext } from './StoreContext';
 
@@ -20,6 +21,7 @@ const TopicsList = memo<TopicListProps>(({ viewMode = 'auto', visibility }) => {
   const { useStore, namespace } = useGenerationTopicContext();
   const { t } = useTranslation(namespace);
   const openNewGenerationTopic = useStore((s: any) => s.openNewGenerationTopic);
+  const openPage = useOpenGenerationPage(namespace);
   const setNewGenerationTopicVisibility = useStore((s: any) => s.setNewGenerationTopicVisibility);
   const isLogin = useUserStore(authSelectors.isLogin);
   const useFetchGenerationTopics = useStore((s) => s.useFetchGenerationTopics);
@@ -39,6 +41,7 @@ const TopicsList = memo<TopicListProps>(({ viewMode = 'auto', visibility }) => {
   const handleCreate = () => {
     if (visibility) setNewGenerationTopicVisibility(visibility);
     openNewGenerationTopic();
+    openPage();
   };
 
   if (isEmpty) {

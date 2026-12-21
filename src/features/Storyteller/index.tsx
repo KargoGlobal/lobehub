@@ -36,22 +36,23 @@ const Storyteller = memo(() => {
     }
     actions.open(projectId).catch((error) => {
       console.error('[storyteller] open failed:', error);
-      toast.error(t('error.open'));
-      actions.create();
-      void setProjectId(null);
+      const { project, saveState } = useStoryStore.getState();
+      toast.error(t(saveState === 'error' ? 'error.unsaved' : 'error.open'));
+      if (!project) actions.create();
+      void setProjectId(project?.id ?? null);
     });
   }, [actions, projectId, setProjectId, t]);
   useEffect(() => {
-    if (openId && openId !== projectId) void setProjectId(openId);
-    // Only a new id may change the address, not the other way round.
+    if (openId && !projectId) void setProjectId(openId);
+    // An address that names a project wins; the effect above opens it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId]);
-  useEffect(() => () => void actions.close(), [actions]);
+  // The story stays open, and its work carries on, while the person looks at another page.
+  useEffect(() => () => void actions.flush(), [actions]);
 
   const back = async () => {
-    await actions.close();
-    actions.create();
-    void setProjectId(null);
+    if (await actions.startOver()) void setProjectId(null);
+    else toast.error(t('error.unsaved'));
   };
 
   return (

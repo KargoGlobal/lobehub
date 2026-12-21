@@ -15,6 +15,8 @@ import { StoryActions } from './actions';
 
 export interface StoryConfig {
   archetypes: Pick<StoryArchetype, 'beats' | 'beatsShort' | 'description' | 'id' | 'name'>[];
+  /** Without a key for these nothing can be planned or drawn. */
+  missingProviders: string[];
   motion: string;
   music: StoryMusicStyle[];
   name: string;

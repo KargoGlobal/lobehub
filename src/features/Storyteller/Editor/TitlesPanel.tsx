@@ -10,6 +10,7 @@ import { countWords, TAGLINE_WORDS_MAX } from '@/libs/storyteller';
 
 import Field from '../Field';
 import { useStoryStore } from '../store';
+import { useErrorText } from '../useErrorText';
 
 const Toggle = ({
   checked,
@@ -32,6 +33,7 @@ const TitlesPanel = memo(() => {
   const { board, brief, finish } = useStoryStore((s) => s.project)!;
   const drawing = useStoryStore((s) => Boolean(s.jobs.endCard));
   const failure = useStoryStore((s) => s.errors.endCard);
+  const errorText = useErrorText();
 
   return (
     <Flexbox gap={20} padding={16}>
@@ -91,7 +93,7 @@ const TitlesPanel = memo(() => {
       )}
       {failure && (
         <Text role={'alert'} type={'danger'}>
-          {failure}
+          {t('error.endCard', { error: errorText(failure) })}
         </Text>
       )}
     </Flexbox>

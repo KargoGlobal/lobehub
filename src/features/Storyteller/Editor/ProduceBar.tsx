@@ -10,13 +10,17 @@ import type { StoryQuality } from '@/libs/storyteller/types';
 
 import Field from '../Field';
 import { isBusy, useStoryStore } from '../store';
+import { selectedTake, shotState } from '../store/plan';
 import { styles } from '../style';
+import { useErrorText } from '../useErrorText';
 import { usd } from './ShotPanel';
 
 const ProduceBar = memo(() => {
   const { t } = useTranslation('storyteller');
   const actions = useStoryStore((s) => s.actions);
-  const { budgetUsd, finalUrl, quality, spentUsd } = useStoryStore((s) => s.project)!;
+  const errorText = useErrorText();
+  const project = useStoryStore((s) => s.project)!;
+  const { budgetUsd, finalUrl, quality, spentUsd } = project;
   const busy = useStoryStore(
     (s) =>
       ['clip', 'route', 'voice', 'music', 'finish', 'endCard', 'frame', 'fix'].some((job) =>
@@ -26,10 +30,17 @@ const ProduceBar = memo(() => {
   const finishing = useStoryStore((s) => Boolean(s.jobs.finish));
   const filming = useStoryStore((s) => isBusy(s.jobs, 'clip'));
   const producing = filming || finishing;
-  const failure = useStoryStore((s) => s.errors.finish);
+  const errors = useStoryStore((s) => s.errors);
+  const failures = (['voice', 'music', 'endCard', 'finish'] as const).filter((k) => errors[k]);
   const { missing, total } = actions.estimate();
   const left = Math.max(0, budgetUsd - spentUsd);
   const short = missing > 0 && total > left + 1e-6;
+  // Neither a clip nor a cut can be made from a shot without a picture.
+  const empty = project.board!.shots.flatMap((s, i) => {
+    const state = shotState(project, s.id);
+    return state.frameUrl || selectedTake(state) ? [] : [i + 1];
+  });
+  const blocked = empty.length > 0;
 
   return (
     <Flexbox gap={8}>
@@ -77,11 +88,11 @@ const ProduceBar = memo(() => {
         )}
         {missing > 0 || filming ? (
           <>
-            <Button disabled={busy} onClick={() => void actions.finish()}>
+            <Button disabled={busy || blocked} onClick={() => void actions.finish()}>
               {t(finishing ? 'action.finishing' : 'action.finish')}
             </Button>
             <Button
-              disabled={(busy && !producing) || short}
+              disabled={(busy && !producing) || short || blocked}
               loading={producing}
               type={'primary'}
               onClick={() => void actions.produce()}
@@ -91,7 +102,7 @@ const ProduceBar = memo(() => {
           </>
         ) : (
           <Button
-            disabled={busy && !producing}
+            disabled={(busy && !producing) || blocked}
             loading={producing}
             type={finalUrl ? 'default' : 'primary'}
             onClick={() => void actions.finish()}
@@ -103,11 +114,16 @@ const ProduceBar = memo(() => {
       {short && (
         <Text type={'warning'}>{t('budget.over', { cost: usd(total), left: usd(left) })}</Text>
       )}
-      {failure && (
-        <Text role={'alert'} type={'danger'}>
-          {t('error.finish', { error: failure })}
+      {blocked && !busy && (
+        <Text type={'warning'}>
+          {t('error.noStill', { count: empty.length, shots: empty.join(', ') })}
         </Text>
       )}
+      {failures.map((step) => (
+        <Text key={step} role={'alert'} type={'danger'}>
+          {t(`error.${step}`, { error: errorText(errors[step]) })}
+        </Text>
+      ))}
     </Flexbox>
   );
 });

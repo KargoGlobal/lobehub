@@ -133,6 +133,8 @@ export interface StoryShotState {
   frameError?: string;
   /** The `frame` text the current still was drawn from, to spot a stale one. */
   frameText?: string;
+  /** The person's own picture, so never redrawn unasked. */
+  frameUploaded?: boolean;
   frameUrl?: string;
   /** Set by the person; wins over whatever was routed. */
   pinnedRoute?: StoryRoute;

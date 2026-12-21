@@ -17,13 +17,22 @@ const describeSubmitError = (error: unknown): string => {
     if (innerError && typeof innerError.message === 'string' && innerError.message)
       return innerError.message;
   }
-  return 'Unknown error';
+  // Without a message, the kind of failure still says more than nothing.
+  const { errorType } = (error ?? {}) as { errorType?: unknown };
+  return typeof errorType === 'string' ? errorType : 'Unknown error';
 };
+
+/** The feed shows this type as "add a key" instead of a failed clip. */
+const isInvalidKey = (error: unknown) =>
+  (error as { errorType?: unknown } | null | undefined)?.errorType ===
+  AsyncTaskErrorType.InvalidProviderAPIKey;
 
 export const createVideoTaskSubmitError = (error: unknown, providerContentPolicyMessage?: string) =>
   new AsyncTaskError(
     providerContentPolicyMessage
       ? AsyncTaskErrorType.ProviderContentModeration
-      : AsyncTaskErrorType.TaskTriggerError,
+      : isInvalidKey(error)
+        ? AsyncTaskErrorType.InvalidProviderAPIKey
+        : AsyncTaskErrorType.TaskTriggerError,
     providerContentPolicyMessage ?? 'Failed to submit video task: ' + describeSubmitError(error),
   );

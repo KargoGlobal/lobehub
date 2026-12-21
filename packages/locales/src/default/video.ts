@@ -255,4 +255,7 @@ export default {
   'finalCut.loudness.title': 'CTV loudness',
   'finalCut.loudness.description':
     'Normalize to -24 LKFS with a -2 dBTP true peak (ATSC A/85), the level CTV publishers QC against.',
+  'mode.clip': 'Single clip',
+  'mode.label': 'Video mode',
+  'mode.storyteller': 'Storyteller',
 } as const;

@@ -19,6 +19,7 @@ import Field from '../Field';
 import { useStoryStore } from '../store';
 import { quoteShots, shotState } from '../store/plan';
 import { styles } from '../style';
+import { useErrorText } from '../useErrorText';
 import { useImageUpload } from '../useImageUpload';
 import { useSpotLayout } from './useSpot';
 
@@ -82,6 +83,7 @@ const ShotPanel = memo(() => {
   const selectedId = useStoryStore((s) => s.selectedShotId);
   const jobs = useStoryStore((s) => s.jobs);
   const errors = useStoryStore((s) => s.errors);
+  const errorText = useErrorText();
   const layout = useSpotLayout();
   const picker = useRef<HTMLInputElement>(null);
   const { upload, uploading } = useImageUpload((url) => actions.setFrame(selectedId!, url));
@@ -273,9 +275,12 @@ const ShotPanel = memo(() => {
           ? t('action.generating')
           : t('shot.generate', { cost: usd(quote?.cost ?? 0) })}
       </Button>
+      <Text fontSize={12} type={'secondary'}>
+        {t('shot.retryHint')}
+      </Text>
       {error && (
         <Text role={'alert'} type={'danger'}>
-          {error === 'OVER_BUDGET' ? t('error.overBudget') : error}
+          {errorText(error)}
         </Text>
       )}
       <Takes id={shot.id} />

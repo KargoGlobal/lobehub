@@ -35,9 +35,20 @@ const object = (properties: Record<string, unknown>) => ({
 const text = { type: 'string' };
 const list = (items: unknown) => ({ items, type: 'array' });
 
+/** Error code for an answer that did not have the shape asked for, twice. */
+export const STORY_BAD_ANSWER = 'STORY_BAD_ANSWER';
+/** Error code for a photo of a person, which the brief screen explains. */
+export const STORY_PHOTO_SHOWS_FACE = 'STORY_PHOTO_SHOWS_FACE';
+
 export const PRODUCT_SCHEMA = {
   name: 'product_description',
-  schema: object({ category: text, look: text, name: text, visibleText: text }),
+  schema: object({
+    category: text,
+    look: text,
+    name: text,
+    showsFace: { type: 'boolean' },
+    visibleText: text,
+  }),
 };
 
 export const BOARD_SCHEMA = {
@@ -104,6 +115,7 @@ name: the product's name. Use the brief if it names it, otherwise what is printe
 category: what kind of product it is, in a few words.
 look: shape, proportions, materials, colours, closures and where the label sits. Only what is visible.
 visibleText: the exact words legible on the product, or an empty string.
+showsFace: true if a real person's face can be recognised in the photo. False for packaging art, drawings and faces turned away.
 
 Brief: ${brief.text.trim() || '(none)'}`;
 

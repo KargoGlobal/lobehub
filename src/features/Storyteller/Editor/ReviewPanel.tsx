@@ -10,6 +10,7 @@ import { actionableIssues } from '@/libs/storyteller';
 import { useStoryStore } from '../store';
 import { shotState } from '../store/plan';
 import { styles } from '../style';
+import { useErrorText } from '../useErrorText';
 
 const ReviewPanel = memo(() => {
   const { t } = useTranslation('storyteller');
@@ -17,6 +18,7 @@ const ReviewPanel = memo(() => {
   const project = useStoryStore((s) => s.project)!;
   const jobs = useStoryStore((s) => s.jobs);
   const failure = useStoryStore((s) => s.errors.review ?? s.errors.fix);
+  const errorText = useErrorText();
   const { verdict } = project;
   const shots = project.board!.shots;
   const complete = shots.every((s) => shotState(project, s.id).frameUrl);
@@ -26,7 +28,7 @@ const ReviewPanel = memo(() => {
 
   const alert = failure && (
     <Text role={'alert'} type={'danger'}>
-      {t('error.review', { error: failure })}
+      {t('error.review', { error: errorText(failure) })}
     </Text>
   );
 

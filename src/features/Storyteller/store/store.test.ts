@@ -29,7 +29,8 @@ vi.mock('@/services/generation', () => ({ generationService: { getGenerationStat
 vi.mock('@/services/generationTopic', () => ({
   generationTopicService: { createTopic: vi.fn(async () => 'topic') },
 }));
-vi.mock('@/services/voice', () => ({ voiceService: { generate: vi.fn() } }));
+const generateVoice = vi.hoisted(() => vi.fn());
+vi.mock('@/services/voice', () => ({ voiceService: { generate: generateVoice } }));
 vi.mock('@/services/finalCut', () => ({ finalCutService: { pollUntilDone: vi.fn() } }));
 
 const model = (id: string, pricePerSecond: number, durations = [4, 6, 8]): ClipModel => ({
@@ -83,7 +84,7 @@ const store = () => useStoryStore.getState();
 const load = (project: StoryProject) =>
   useStoryStore.setState({
     ...initialStoryState,
-    config: { archetypes: [], motion: 'No cuts.', music: [], name: 'x' },
+    config: { archetypes: [], missingProviders: [], motion: 'No cuts.', music: [], name: 'x' },
     key: store().key + 1,
     models: [cheap, strong],
     project,
@@ -304,5 +305,117 @@ describe('saving', () => {
     store().actions.editBrief({ text: 'A' });
     await vi.runAllTimersAsync();
     expect(store().saveState).toBe('error');
+  });
+});
+
+describe('leaving a story', () => {
+  const late = () => {
+    let release!: (v: unknown) => void;
+    const promise = new Promise((resolve) => (release = resolve));
+    return { promise, release };
+  };
+  const other = () => withStills({ id: 'other', quality: 'draft' });
+
+  it('buys nothing in the next story when the voice for the last one arrives', async () => {
+    load(withStills({ quality: 'draft' }));
+    const voice = late();
+    generateVoice.mockReturnValue(voice.promise);
+    api.drawEndCard.mockResolvedValue({ url: '/f/end' });
+    const producing = store().actions.produce();
+    load(other());
+    voice.release({ fileId: 'v' });
+    await vi.runAllTimersAsync();
+    await producing;
+    expect(createVideo).not.toHaveBeenCalled();
+  });
+
+  it('waits for a clip being ordered, so the paid clip is on record', async () => {
+    load(withStills({ quality: 'draft' }));
+    const order = late();
+    createVideo.mockReturnValueOnce(order.promise);
+    void store().actions.makeClips(['a']);
+    await vi.waitFor(() => expect(createVideo).toHaveBeenCalled());
+    api.getProject.mockResolvedValue(other());
+    const opening = store().actions.open('other');
+    await Promise.resolve();
+    expect(store().project!.id).toBe('project');
+    order.release({ data: { generations: [{ asyncTaskId: 'task', id: 'gen' }] } });
+    await opening;
+    const saved = api.saveProject.mock.calls.map(([p]) => p).findLast((p) => p.id === 'project');
+    expect(saved.shots.a.takes).toHaveLength(1);
+    expect(store().project!.id).toBe('other');
+  });
+
+  it('keeps the story open when it cannot be saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    load(withStills());
+    api.saveProject.mockRejectedValue(new Error('offline'));
+    store().actions.editProject({ title: 'Mine' });
+    expect(await store().actions.startOver()).toBe(false);
+    await expect(store().actions.open('other')).rejects.toThrow('Not saved');
+    expect(store().project).toMatchObject({ id: 'project', title: 'Mine' });
+  });
+});
+
+describe('storyboards', () => {
+  it('keeps stills and clips when the same board is picked again', async () => {
+    const project = withStills();
+    project.options = [{ archetypeId: 'x', board: board(), previewUrl: '/f/preview' }];
+    project.shots.b.takes = [
+      { asyncTaskId: 't', cost: 1, generationId: 'g', id: 'k', model: 'cheap', provider: 'fal', seconds: 4, status: 'success' },
+    ];
+    project.shots.b.selectedTakeId = 'k';
+    load(project);
+    store().actions.backToOptions();
+    await store().actions.pickOption('x');
+    expect(store().project!.shots).toEqual(project.shots);
+    expect(api.drawFrame).not.toHaveBeenCalled();
+  });
+
+  it('reads the photo again when a story was left before that finished', async () => {
+    load(createProject({ options: [{ archetypeId: 'x' }] }));
+    useStoryStore.setState((s) => ({
+      config: { ...s.config!, archetypes: [{ beats: [], beatsShort: [], description: '', id: 'x', name: 'X' }] },
+    }));
+    api.describe.mockResolvedValue({ category: '', look: '', name: 'Cup', visibleText: '' });
+    api.direct.mockResolvedValue(board());
+    api.drawFrame.mockResolvedValue({ url: '/f/1' });
+    await store().actions.directOption('x');
+    expect(store().project!.options[0].board).toBeDefined();
+  });
+});
+
+describe('spending with care', () => {
+  it('buys no clips when the voiceover failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    load(withStills({ quality: 'draft' }));
+    generateVoice.mockRejectedValue(new Error('no voice'));
+    api.drawEndCard.mockResolvedValue({ url: '/f/end' });
+    await store().actions.produce();
+    expect(store().errors.voice).toBe('no voice');
+    expect(createVideo).not.toHaveBeenCalled();
+  });
+
+  it('never redraws an uploaded still, and keeps the clip made from it', async () => {
+    load(withStills({ quality: 'draft' }));
+    store().actions.setFrame('a', '/f/mine');
+    api.checkTake.mockResolvedValue({ issues: ['Blurry.'], repair: 'frame', usable: false });
+    await store().actions.makeClips(['a']);
+    expect(api.drawFrame).not.toHaveBeenCalled();
+    expect(store().project!.shots.a).toMatchObject({ frameUrl: '/f/mine' });
+    expect(store().project!.shots.a.selectedTakeId).toBeDefined();
+  });
+
+  it('puts the first clip back when the second try fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    load(withStills({ quality: 'draft' }));
+    api.checkTake.mockResolvedValue({ issues: ['Blurry.'], repair: 'frame', usable: false });
+    api.drawFrame.mockResolvedValue({ url: '/f/a2' });
+    createVideo
+      .mockResolvedValueOnce({ data: { generations: [{ asyncTaskId: 't1', id: 'g1' }] } })
+      .mockRejectedValueOnce(new Error('refused'));
+    await store().actions.makeClips(['a']);
+    const { selectedTakeId, takes } = store().project!.shots.a;
+    expect(selectedTakeId).toBe(takes[0].id);
   });
 });

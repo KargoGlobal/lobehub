@@ -7,13 +7,15 @@ import { useTranslation } from 'react-i18next';
 
 import type { StoryBoardOption } from '@/libs/storyteller/types';
 
-import { useStoryStore } from './store';
+import { isBusy, useStoryStore } from './store';
 import { styles } from './style';
+import { useErrorText } from './useErrorText';
 
 const BoardCard = memo<{ option: StoryBoardOption }>(({ option }) => {
   const { t } = useTranslation('storyteller');
   const actions = useStoryStore((s) => s.actions);
   const job = `option:${option.archetypeId}`;
+  const errorText = useErrorText();
   const working = useStoryStore((s) => Boolean(s.jobs[job]));
   const waiting = useStoryStore((s) => Boolean(s.jobs.describe));
   const error = useStoryStore((s) => s.errors[job]);
@@ -52,7 +54,7 @@ const BoardCard = memo<{ option: StoryBoardOption }>(({ option }) => {
         )}
         {error && (
           <Text role={'alert'} type={'danger'}>
-            {t('archetype.failed', { error })}
+            {t('archetype.failed', { error: errorText(error) })}
           </Text>
         )}
         <Flexbox flex={1} />
@@ -77,16 +79,23 @@ BoardCard.displayName = 'StorytellerBoardCard';
 
 const BoardPicker = memo(() => {
   const { t } = useTranslation('storyteller');
+  const actions = useStoryStore((s) => s.actions);
   const options = useStoryStore((s) => s.project?.options ?? []);
+  const busy = useStoryStore((s) => isBusy(s.jobs, 'describe') || isBusy(s.jobs, 'option'));
 
   return (
     <div className={styles.scroll}>
       <Flexbox className={styles.content} gap={24}>
-        <Flexbox gap={4}>
-          <Text as={'h1'} fontSize={20} weight={600}>
-            {t('boards.title')}
-          </Text>
-          <Text type={'secondary'}>{t('boards.subtitle')}</Text>
+        <Flexbox horizontal align={'flex-start'} gap={16} justify={'space-between'} wrap={'wrap'}>
+          <Flexbox gap={4}>
+            <Text as={'h1'} fontSize={20} weight={600}>
+              {t('boards.title')}
+            </Text>
+            <Text type={'secondary'}>{t('boards.subtitle')}</Text>
+          </Flexbox>
+          <Button disabled={busy} onClick={actions.backToBrief}>
+            {t('action.editBrief')}
+          </Button>
         </Flexbox>
         <div className={styles.cards}>
           {options.map((option) => (

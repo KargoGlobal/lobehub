@@ -118,7 +118,10 @@ export const storytellerRouter = router({
 
   /** The planning and judging prompts stay on the server; motion and music text ends up in the feed anyway. */
   config: storyProcedure.query(async ({ ctx }) => {
-    const pack = await ctx.story.getPack();
+    const [pack, missingProviders] = await Promise.all([
+      ctx.story.getPack(),
+      ctx.story.missingProviders(),
+    ]);
     return {
       archetypes: pack.archetypes.map(({ beats, beatsShort, description, id, name }) => ({
         beats,
@@ -127,6 +130,7 @@ export const storytellerRouter = router({
         id,
         name,
       })),
+      missingProviders,
       motion: pack.motion,
       music: pack.music,
       name: pack.name,

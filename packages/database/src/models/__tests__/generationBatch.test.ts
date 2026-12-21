@@ -455,6 +455,34 @@ describe('GenerationBatchModel', () => {
         expect(reloaded.status).toBe(AsyncTaskStatus.Error);
       });
 
+      it('still shows a slow clip as being made while the provider works on it', async () => {
+        const [createdBatch] = await serverDB
+          .insert(generationBatches)
+          .values({ ...testBatch, userId })
+          .returning();
+        const [slowTask] = await serverDB
+          .insert(asyncTasks)
+          .values({
+            createdAt: new Date(Date.now() - ASYNC_TASK_TIMEOUT - 60_000),
+            inferenceId: 'provider-job',
+            status: AsyncTaskStatus.Processing,
+            type: AsyncTaskType.VideoGeneration,
+            userId,
+          })
+          .returning();
+        await serverDB.insert(generations).values({
+          ...testGeneration,
+          asyncTaskId: slowTask.id,
+          generationBatchId: createdBatch.id,
+          id: 'slow-gen',
+        });
+
+        await generationBatchModel.queryGenerationBatchesByTopicIdWithGenerations(testTopic.id);
+
+        const call = mockTransformGeneration.mock.calls.find(([gen]) => gen.id === 'slow-gen');
+        expect(call?.[0].asyncTask).toMatchObject({ status: AsyncTaskStatus.Processing });
+      });
+
       it('leaves a fresh Pending task untouched', async () => {
         const [createdBatch] = await serverDB
           .insert(generationBatches)

@@ -13,7 +13,16 @@ import { isDev } from '@/utils/env';
 import { createFileServiceModule } from './impls';
 import type { FileServiceImpl, PreSignedUpload } from './impls/type';
 
-export const getFileProxyUrl = (fileId: string): string => `${appEnv.APP_URL}/f/${fileId}`;
+/**
+ * A preview deployment usually shares `APP_URL` with production, whose links a
+ * preview page can't load when deployments are protected. Its own address works.
+ */
+const fileOrigin = () =>
+  process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : appEnv.APP_URL;
+
+export const getFileProxyUrl = (fileId: string): string => `${fileOrigin()}/f/${fileId}`;
 
 export interface FileAccessUrlItem {
   fileId?: string | null;

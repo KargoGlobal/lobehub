@@ -65,19 +65,12 @@ const translations: Record<string, string> = {
   'cameraDirector.toolDescription': 'Build a structured, timed shot list from a template.',
   'finalCut.title': 'Final Cut',
   'finalCut.toolDescription': "Stitch this topic's finished clips into one exported file.",
-  'storyteller:toolbar.entry': 'Storyteller',
-  'storyteller:toolbar.entryDesc': 'Turn a product photo into a finished ad',
   'tools.title': 'Tools',
   'tools.unavailable.h3Family': 'Only available for MiniMax H3 models.',
   'tools.unavailable.h3Max': 'Requires the MiniMax H3 Max model to be enabled for your account.',
   'videoRestyle.title': 'Video Restyle',
   'videoRestyle.toolDescription': 'Fix one generated clip instead of regenerating from scratch.',
 };
-
-const navigate = vi.hoisted(() => vi.fn());
-vi.mock('@/features/Workspace/useWorkspaceAwareNavigate', () => ({
-  useWorkspaceAwareNavigate: () => navigate,
-}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -124,7 +117,6 @@ describe('ToolsMenu', () => {
     for (const label of [
       'Auto-animate',
       'Camera Director',
-      'Storyteller',
       'Ad Voice',
       'Video Restyle',
       'Final Cut',
@@ -143,15 +135,6 @@ describe('ToolsMenu', () => {
     expect(
       screen.getAllByText('Requires the MiniMax H3 Max model to be enabled for your account.'),
     ).toHaveLength(1);
-  });
-
-  it('opens Storyteller as a page, whatever model is selected', () => {
-    seed(['fal-ai/veo3.1'], 'fal-ai/veo3.1');
-    renderMenu();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Storyteller' }));
-
-    expect(navigate).toHaveBeenCalledWith('/video/storyteller');
   });
 
   it('disables Camera Director with a reason when the active model is outside the H3 family, without hiding it', () => {

@@ -12,6 +12,7 @@ import Field from '../Field';
 import { useStoryStore } from '../store';
 import { VOICE_MODEL } from '../store/actions';
 import { voiceKey } from '../store/plan';
+import { useErrorText } from '../useErrorText';
 import { useSpotLayout } from './useSpot';
 
 const SoundPanel = memo(() => {
@@ -21,6 +22,7 @@ const SoundPanel = memo(() => {
   const music = useStoryStore((s) => s.config?.music ?? []);
   const jobs = useStoryStore((s) => s.jobs);
   const errors = useStoryStore((s) => s.errors);
+  const errorText = useErrorText();
   const { timeline, voice } = useSpotLayout();
 
   const { audio } = project;
@@ -72,7 +74,7 @@ const SoundPanel = memo(() => {
       )}
       {errors.voice && (
         <Text role={'alert'} type={'danger'}>
-          {t('error.voice', { error: errors.voice })}
+          {t('error.voice', { error: errorText(errors.voice) })}
         </Text>
       )}
 
@@ -88,7 +90,7 @@ const SoundPanel = memo(() => {
       </Button>
       {errors.music && (
         <Text role={'alert'} type={'danger'}>
-          {t('error.music', { error: errors.music })}
+          {t('error.music', { error: errorText(errors.music) })}
         </Text>
       )}
     </Flexbox>

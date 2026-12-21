@@ -58,9 +58,22 @@ export class StoryEditing {
 
   create = (patch?: Partial<StoryProject>) => this.load(createProject(patch));
 
-  close = async () => {
+  /**
+   * Call before another project takes over. Waits for clips being ordered, since
+   * those are paid for and must be on record. False if the work can't be saved.
+   */
+  protected leave = async (): Promise<boolean> => {
+    await Promise.allSettled(this.ordering);
     await this.flush();
-    this.load();
+    return this.get().saveState !== 'error';
+  };
+  protected readonly ordering = new Set<Promise<unknown>>();
+
+  /** Starts an empty project. False, and nothing changes, if the open one can't be saved. */
+  startOver = async (): Promise<boolean> => {
+    if (!(await this.leave())) return false;
+    this.create();
+    return true;
   };
 
   protected patch = (key: number, patch: ProjectPatch, save = true) => {
@@ -102,7 +115,8 @@ export class StoryEditing {
 
   /** Runs one step with its spinner and error; never throws. Resolves to whether it worked. */
   protected run = async (job: string, key: number, work: () => Promise<void>): Promise<boolean> => {
-    if (this.get().jobs[job]) return false;
+    // A step that outlived its project must not carry on in the next one.
+    if (this.get().key !== key || this.get().jobs[job]) return false;
     this.set((s) => {
       const { [job]: _, ...errors } = s.errors;
       return { errors, jobs: { ...s.jobs, [job]: true } };
@@ -125,8 +139,14 @@ export class StoryEditing {
 
   // ---------------------------------------------------------------- edits
 
-  editBrief = (patch: Partial<StoryBrief>) =>
+  editBrief = (patch: Partial<StoryBrief>) => {
     this.patch(this.get().key, (p) => ({ brief: { ...p.brief, ...patch } }));
+    // What went wrong was about the brief as it was.
+    this.set((s) => {
+      const { describe: _, ...errors } = s.errors;
+      return { errors };
+    });
+  };
 
   editProject = (
     patch: Partial<Pick<StoryProject, 'budgetUsd' | 'product' | 'quality' | 'title'>>,
@@ -222,6 +242,7 @@ export class StoryEditing {
     const text = project?.board?.shots.find((s) => s.id === id)?.frame;
     this.patchShotState(key, id, () => ({
       frameText: text,
+      frameUploaded: true,
       frameUrl,
       selectedTakeId: undefined,
     }));
@@ -249,12 +270,14 @@ export class StoryEditing {
       this.patch(key, () => ({ options: [] }));
       return;
     }
+    if (this.get().key !== key) return;
     await Promise.all(config.archetypes.map((a) => this.directOption(a.id)));
   };
 
-  directOption = async (archetypeId: string) => {
+  directOption = async (archetypeId: string): Promise<void> => {
     const { key, project } = this.get();
-    if (!project?.product) return;
+    // Closed before the photo was read, so there is nothing to direct from yet.
+    if (!project?.product) return this.direct();
     const { brief, product } = project;
     const patchOption = (patch: Partial<StoryBoardOption>) =>
       this.patch(key, (p) => ({
@@ -285,18 +308,23 @@ export class StoryEditing {
     const option = project?.options.find((o) => o.archetypeId === archetypeId);
     if (!option?.board) return;
     const first = option.board.shots[0];
-    this.patch(key, () => ({
+    this.patch(key, (p) => ({
       archetypeId,
       board: option.board,
       finalUrl: undefined,
-      shots: option.previewUrl
-        ? { [first.id]: { frameText: first.frame, frameUrl: option.previewUrl, takes: [] } }
-        : {},
+      // Shot ids belong to one board, so stills and clips made for it earlier are still right.
+      shots:
+        option.previewUrl && !p.shots[first.id]?.frameUrl
+          ? {
+              ...p.shots,
+              [first.id]: { frameText: first.frame, frameUrl: option.previewUrl, takes: [] },
+            }
+          : p.shots,
       verdict: undefined,
     }));
     this.selectShot(first.id);
     await this.drawMissingFrames();
-    await this.review();
+    if (this.get().key === key) await this.review();
   };
 
   /** Back to the options; the picked board keeps any edits made to it. */
@@ -307,6 +335,9 @@ export class StoryEditing {
         o.archetypeId === p.archetypeId ? { ...o, board: p.board } : o,
       ),
     }));
+
+  /** Back to the photo and text, to have new boards directed from them. */
+  backToBrief = () => this.patch(this.get().key, () => ({ options: [] }));
 
   // ---------------------------------------------------------------- frames
 
@@ -333,6 +364,7 @@ export class StoryEditing {
       });
       this.patchShotState(key, id, () => ({
         frameText: shot.frame,
+        frameUploaded: undefined,
         frameUrl: url,
         // The old clip starts from the old picture.
         selectedTakeId: undefined,
@@ -349,20 +381,21 @@ export class StoryEditing {
         (s) => s.frame.trim() && !shotState(project, s.id).frameUrl,
       );
     };
-    const { project } = this.get();
+    const { key, project } = this.get();
     // The first still sets the look the others are matched to, so it goes alone.
     const first = pending()[0];
     if (first && project && !this.styleReference(project, first.id)) {
       await this.drawFrame(first.id);
+      if (this.get().key !== key) return;
     }
     await Promise.all(pending().map((s) => this.drawFrame(s.id)));
   };
 
-  drawEndCard = async () => {
+  drawEndCard = async (): Promise<boolean> => {
     const { key, project } = this.get();
     const photoUrl = project?.brief.photoUrl;
-    if (!project || !photoUrl) return;
-    await this.run('endCard', key, async () => {
+    if (!project || !photoUrl) return true;
+    return this.run('endCard', key, async () => {
       const { url } = await storytellerService.drawEndCard({
         aspectRatio: project.brief.aspectRatio,
         color: project.finish.endCardColor,
@@ -448,7 +481,12 @@ export class StoryEditing {
         outcome = 'improved';
         const shots = { ...p.shots };
         for (const [id, frame] of redrawn) {
-          shots[id] = { ...shotState(p, id), ...frame, selectedTakeId: undefined };
+          shots[id] = {
+            ...shotState(p, id),
+            ...frame,
+            frameUploaded: undefined,
+            selectedTakeId: undefined,
+          };
         }
         return { board: revised, finalUrl: undefined, shots, verdict: next };
       });

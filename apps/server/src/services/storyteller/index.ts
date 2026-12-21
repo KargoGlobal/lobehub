@@ -1,7 +1,7 @@
 import { type LobeChatDatabase } from '@lobechat/database';
 import { LOBE_DEFAULT_MODEL_LIST } from 'model-bank';
 import { nanoid } from 'nanoid';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   beatsFor,
@@ -19,6 +19,8 @@ import {
   revisePrompt,
   ROUTE_SCHEMA,
   scoreVerdict,
+  STORY_BAD_ANSWER,
+  STORY_PHOTO_SHOWS_FACE,
   TAKE_SCHEMA,
   takePrompt,
   VERDICT_SCHEMA,
@@ -40,7 +42,7 @@ import { getProviderUrlForKey } from '@/server/services/generation/providerUrl';
 
 import { makeRoomForText } from './endCard';
 import { loadDirectionPack } from './pack';
-import { resolveStoryRole, type StoryModelRef, type StoryRole } from './roles';
+import { resolveStoryRole, STORY_ROLE_DEFAULTS, type StoryModelRef, type StoryRole } from './roles';
 import {
   directedBoardSchema,
   productSchema,
@@ -74,11 +76,13 @@ export interface DrawFrameInput {
 
 /** Runtimes throw plain objects; without this the person would see an empty message. */
 const toError = (error: unknown): Error => {
+  if (error instanceof z.ZodError) return new Error(STORY_BAD_ANSWER);
   if (error instanceof Error) return error;
   const { error: inner, errorType } = (error ?? {}) as {
     error?: { message?: string };
     errorType?: string;
   };
+  if (errorType === 'InvalidProviderAPIKey') return new Error(errorType);
   return new Error(inner?.message || String(errorType || 'The model request failed'));
 };
 
@@ -97,6 +101,26 @@ export class StorytellerService {
   }
 
   getPack = () => loadDirectionPack(this.fileService);
+
+  /** Providers the planning steps need that this person has no key for. */
+  missingProviders = async (): Promise<string[]> => {
+    const roles = Object.keys(STORY_ROLE_DEFAULTS) as StoryRole[];
+    const providers = [...new Set(roles.map((role) => resolveStoryRole(role).provider))];
+    const missing = await Promise.all(
+      providers.map(async (provider) => {
+        try {
+          await initModelRuntimeFromDB(this.db, this.userId, provider, this.workspaceId);
+          return [];
+        } catch (error) {
+          if ((error as { errorType?: string })?.errorType === 'InvalidProviderAPIKey') {
+            return [provider];
+          }
+          throw error;
+        }
+      }),
+    );
+    return missing.flat();
+  };
 
   /**
    * Only this app's own `/f/{id}` files are accepted, so a request can't point
@@ -149,13 +173,16 @@ export class StorytellerService {
   }
 
   async describe(brief: StoryBrief): Promise<StoryProduct> {
-    return this.ask({
+    const { showsFace, ...product } = await this.ask({
       images: brief.photoUrl ? [await this.toProviderUrl(brief.photoUrl)] : [],
-      parse: productSchema,
+      parse: productSchema.extend({ showsFace: z.boolean() }),
       prompt: describePrompt(brief),
       role: 'watcher',
       schema: PRODUCT_SCHEMA,
     });
+    // Every shot is redrawn from this photo, so a face in it would be too.
+    if (brief.photoUrl && showsFace) throw new Error(STORY_PHOTO_SHOWS_FACE);
+    return product;
   }
 
   private async directInput(

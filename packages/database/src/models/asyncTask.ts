@@ -18,7 +18,7 @@ import type { LobeChatDatabase } from '../type';
 import { buildWorkspacePayload, buildWorkspaceWhere } from '../utils/workspace';
 
 /** How long a submitted video job may run at the provider before it is written off. */
-const PROVIDER_VIDEO_TIMEOUT = 20 * 60 * 1000;
+export const PROVIDER_VIDEO_TIMEOUT = 20 * 60 * 1000;
 
 export class AsyncTaskModel {
   private userId: string;
