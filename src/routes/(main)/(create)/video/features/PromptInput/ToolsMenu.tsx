@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import Action from '@/features/ChatInput/ActionBar/components/Action';
 import type { ActionDropdownMenuItems } from '@/features/ChatInput/ActionBar/components/ActionDropdown';
+import { useWorkspaceAwareNavigate } from '@/features/Workspace/useWorkspaceAwareNavigate';
 import AdVoiceAction from '@/routes/(main)/(create)/video/features/AdVoice';
 import AutoAnimateAction, {
   useAutoAnimateAvailability,
@@ -15,13 +16,10 @@ import CameraDirectorAction, {
   useCameraDirectorAvailability,
 } from '@/routes/(main)/(create)/video/features/CameraDirector';
 import FinalCutAction from '@/routes/(main)/(create)/video/features/FinalCut';
-import StoryboardAction, {
-  useStoryboardAvailability,
-} from '@/routes/(main)/(create)/video/features/Storyboard';
 import VideoRestyleAction from '@/routes/(main)/(create)/video/features/VideoRestyle';
 
 type ToolId =
-  'adVoice' | 'autoAnimate' | 'cameraDirector' | 'finalCut' | 'storyboard' | 'videoRestyle';
+  'adVoice' | 'autoAnimate' | 'cameraDirector' | 'finalCut' | 'storyteller' | 'videoRestyle';
 
 interface ToolSpec {
   available: boolean;
@@ -34,10 +32,10 @@ interface ToolSpec {
 
 /**
  * Single "Tools" entry point for the six video creation tools (Auto Animate,
- * Camera Director, Storyboard, Ad Voice, Video Restyle, Final Cut), replacing
+ * Camera Director, Storyteller, Ad Voice, Video Restyle, Final Cut), replacing
  * six bare icon buttons in the toolbar. Each tool stays a self-contained
  * feature component — this menu only supplies the trigger; opening an item
- * mounts that tool's own existing modal unchanged.
+ * mounts that tool's own existing modal unchanged. Storyteller is a page.
  *
  * A tool that can't apply to the currently selected model shows disabled with
  * the reason, so it stays discoverable, rather than being hidden or silently
@@ -45,12 +43,12 @@ interface ToolSpec {
  * run).
  */
 const ToolsMenu = memo(() => {
-  const { t } = useTranslation('video');
+  const { t } = useTranslation(['video', 'storyteller']);
+  const navigate = useWorkspaceAwareNavigate();
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
 
   const autoAnimateAvailable = useAutoAnimateAvailability();
   const cameraDirectorAvailable = useCameraDirectorAvailability();
-  const storyboardAvailable = useStoryboardAvailability();
 
   const tools: ToolSpec[] = useMemo(
     () => [
@@ -71,12 +69,11 @@ const ToolsMenu = memo(() => {
         titleKey: 'cameraDirector.title',
       },
       {
-        available: storyboardAvailable,
-        descKey: 'storyboard.toolDescription',
+        available: true,
+        descKey: 'storyteller:toolbar.entryDesc',
         icon: ListVideo,
-        id: 'storyboard',
-        reasonKey: 'tools.unavailable.h3Max',
-        titleKey: 'storyboard.title',
+        id: 'storyteller',
+        titleKey: 'storyteller:toolbar.entry',
       },
       {
         available: true,
@@ -100,7 +97,7 @@ const ToolsMenu = memo(() => {
         titleKey: 'finalCut.title',
       },
     ],
-    [autoAnimateAvailable, cameraDirectorAvailable, storyboardAvailable],
+    [autoAnimateAvailable, cameraDirectorAvailable],
   );
 
   const items: ActionDropdownMenuItems = useMemo(
@@ -115,10 +112,12 @@ const ToolsMenu = memo(() => {
         label: t(tool.titleKey as any),
         onClick: () => {
           if (!tool.available) return;
-          setActiveTool(tool.id);
+          // A page of its own rather than a dialog.
+          if (tool.id === 'storyteller') void navigate('/video/storyteller');
+          else setActiveTool(tool.id);
         },
       })),
-    [tools, t],
+    [navigate, tools, t],
   );
 
   const closeActiveTool = (open: boolean) => {
@@ -140,11 +139,6 @@ const ToolsMenu = memo(() => {
       />
       <CameraDirectorAction
         open={activeTool === 'cameraDirector'}
-        renderTrigger={false}
-        onOpenChange={closeActiveTool}
-      />
-      <StoryboardAction
-        open={activeTool === 'storyboard'}
         renderTrigger={false}
         onOpenChange={closeActiveTool}
       />

@@ -32,7 +32,11 @@ export type VoiceKind = (typeof VOICE_KINDS)[number];
 export const VOICE_MODELS: Record<VoiceKind, readonly string[]> = {
   music: ['fal-ai/elevenlabs/music'],
   sfx: ['fal-ai/elevenlabs/sound-effects/v2'],
-  speech: ['fal-ai/elevenlabs/tts/turbo-v2.5', 'fal-ai/minimax/speech-2.8-hd'],
+  speech: [
+    'elevenlabs/tts/eleven-v4',
+    'fal-ai/elevenlabs/tts/turbo-v2.5',
+    'fal-ai/minimax/speech-2.8-hd',
+  ],
 };
 
 // ElevenLabs Turbo tops out at 5k chars/request; MiniMax at 10k. A 60s ad

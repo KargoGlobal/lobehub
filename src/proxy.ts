@@ -32,6 +32,7 @@ export const config = {
     '/settings(.*)',
     '/image',
     '/video',
+    '/video/(.*)',
     '/reports',
     '/reports(.*)',
     '/resource',

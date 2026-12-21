@@ -42,6 +42,7 @@ import ragEval from './ragEval';
 import selfLearning from './selfLearning';
 import setting from './setting';
 import spend from './spend';
+import storyteller from './storyteller';
 import subscription from './subscription';
 import suggestQuestions from './suggestQuestions';
 import thread from './thread';
@@ -98,6 +99,7 @@ const resources = {
   selfLearning,
   setting,
   spend,
+  storyteller,
   subscription,
   suggestQuestions,
   thread,

@@ -1605,6 +1605,18 @@ describe('LobeFalAI', () => {
       expect(result.status).toBe('failed');
     });
 
+    it.each([401, 429, 503, undefined])(
+      'keeps waiting when the result fetch fails with %s, which says nothing about the clip',
+      async (status) => {
+        (mockFal.queue.status as any).mockResolvedValue({ status: 'COMPLETED' });
+        (mockFal.queue.result as any).mockRejectedValue(
+          Object.assign(new Error('Unauthorized'), { status }),
+        );
+        const result = await instance.handlePollVideoStatus('kling/v4/image-to-video::req');
+        expect(result).toEqual({ status: 'pending' });
+      },
+    );
+
     it('surfaces the content-policy message when the result fetch rejects with a 422', async () => {
       (mockFal.queue.status as any).mockResolvedValue({ status: 'COMPLETED' });
       const error: any = new Error('Unprocessable Entity');

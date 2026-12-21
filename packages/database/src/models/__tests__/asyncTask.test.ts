@@ -273,7 +273,54 @@ describe('AsyncTaskModel', () => {
     });
   });
 
+  describe('listByType', () => {
+    it("returns only this user's tasks of that type, newest first", async () => {
+      const type = AsyncTaskType.StorytellerProject;
+      const base = { status: AsyncTaskStatus.Success, type };
+      const now = Date.now();
+      await serverDB.insert(users).values({ id: 'someone-else' }).onConflictDoNothing();
+      const [older, newer] = await serverDB
+        .insert(asyncTasks)
+        .values([
+          { ...base, updatedAt: new Date(now - 2000), userId },
+          { ...base, updatedAt: new Date(now - 1000), userId },
+          { ...base, type: AsyncTaskType.Chunking, userId },
+          { ...base, userId: 'someone-else' },
+        ])
+        .returning();
+
+      const list = await asyncTaskModel.listByType(type, 10);
+
+      expect(list.map((t) => t.id)).toEqual([newer.id, older.id]);
+    });
+  });
+
   describe('checkTimeoutTasks', () => {
+    it('gives a clip the provider is still rendering longer than five minutes', async () => {
+      const at = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
+      const video = { status: AsyncTaskStatus.Processing, type: AsyncTaskType.VideoGeneration };
+      const rows = await serverDB
+        .insert(asyncTasks)
+        .values([
+          { ...video, createdAt: at(8), inferenceId: 'kling/v4::1', userId },
+          { ...video, createdAt: at(21), inferenceId: 'kling/v4::2', userId },
+          // Never reached the provider, so nothing is rendering.
+          { ...video, createdAt: at(8), userId },
+        ])
+        .returning();
+
+      await asyncTaskModel.checkTimeoutTasks(rows.map((r) => r.id));
+
+      const statuses = await Promise.all(
+        rows.map(async (r) => (await asyncTaskModel.findById(r.id))?.status),
+      );
+      expect(statuses).toEqual([
+        AsyncTaskStatus.Processing,
+        AsyncTaskStatus.Error,
+        AsyncTaskStatus.Error,
+      ]);
+    });
+
     it('should mark tasks as error if they timeout', async () => {
       // Create a task with old timestamp (beyond timeout)
       const timeoutDate = new Date(Date.now() - ASYNC_TASK_TIMEOUT - 1000);

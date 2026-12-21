@@ -39,9 +39,20 @@ export interface ASROptions {
   user?: string;
 }
 
+export interface ASRWord {
+  /** Seconds from the start of the audio. */
+  end: number;
+  start: number;
+  text: string;
+}
+
 export interface ASRResponse {
   /**
    * The transcribed text.
    */
   text: string;
+  /**
+   * Word timings, when the provider returns them.
+   */
+  words?: ASRWord[];
 }

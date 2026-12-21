@@ -775,6 +775,14 @@ export const sharedMainAreaChildren: RouteObject[] = [
         }),
         index: true,
       },
+      {
+        element: dynamicElement(
+          () => import('@/routes/(main)/(create)/video/storyteller'),
+          'Desktop > Video > Storyteller',
+        ),
+        handle: { meta: routeMeta({ Skeleton: createSurfaceSkeleton('form') }) },
+        path: 'storyteller',
+      },
     ],
     element: dynamicLayout(
       () => import('@/routes/(main)/(create)/video/_layout'),
