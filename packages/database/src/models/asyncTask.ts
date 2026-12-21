@@ -10,12 +10,15 @@ import {
   AsyncTaskStatus,
   AsyncTaskType,
 } from '@lobechat/types';
-import { and, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import type { AsyncTaskSelectItem, NewAsyncTaskItem } from '../schemas';
 import { asyncTasks } from '../schemas';
 import type { LobeChatDatabase } from '../type';
 import { buildWorkspacePayload, buildWorkspaceWhere } from '../utils/workspace';
+
+/** How long a submitted video job may run at the provider before it is written off. */
+export const PROVIDER_VIDEO_TIMEOUT = 20 * 60 * 1000;
 
 export class AsyncTaskModel {
   private userId: string;
@@ -109,6 +112,15 @@ export class AsyncTaskModel {
         eq(asyncTasks.type, type),
         inArray(asyncTasks.status, [AsyncTaskStatus.Pending, AsyncTaskStatus.Processing]),
       ),
+    });
+  };
+
+  /** Most recently updated first. */
+  listByType = async (type: AsyncTaskType, limit = 50): Promise<AsyncTaskSelectItem[]> => {
+    return this.db.query.asyncTasks.findMany({
+      limit,
+      orderBy: desc(asyncTasks.updatedAt),
+      where: and(this.ownership(), eq(asyncTasks.type, type)),
     });
   };
 
@@ -295,6 +307,13 @@ export class AsyncTaskModel {
             eq(asyncTasks.status, AsyncTaskStatus.Processing),
           ),
           lt(asyncTasks.createdAt, new Date(Date.now() - ASYNC_TASK_TIMEOUT)),
+          // A clip the provider is rendering doesn't depend on a function of ours staying
+          // alive, and the slower video models routinely need more than five minutes.
+          or(
+            ne(asyncTasks.type, AsyncTaskType.VideoGeneration),
+            isNull(asyncTasks.inferenceId),
+            lt(asyncTasks.createdAt, new Date(Date.now() - PROVIDER_VIDEO_TIMEOUT)),
+          ),
         ),
       );
 

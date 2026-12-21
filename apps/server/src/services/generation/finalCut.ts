@@ -21,7 +21,7 @@ const execFileAsync = promisify(execFile);
 // codebase today, so a shared util felt premature.
 let _ffmpegPath: string | null = null;
 
-function getFfmpegPath(): string {
+export function getFfmpegPath(): string {
   if (_ffmpegPath) return _ffmpegPath;
   _ffmpegPath = require('ffmpeg-static') as string;
   return _ffmpegPath;
@@ -181,7 +181,7 @@ export function buildAudioMixFilter(input: AudioMixInput): string {
 }
 
 export class FinalCutService {
-  private fileService: FileService;
+  protected fileService: FileService;
 
   constructor(db: LobeChatDatabase, userId: string, workspaceId?: string) {
     this.fileService = new FileService(db, userId, workspaceId);
@@ -312,102 +312,11 @@ export class FinalCutService {
         throw new Error('Could not determine the final cut duration');
       }
 
-      // 5. Attach the replacement audio track, if any. `-t <videoDuration>` is what implements
-      // the duration rule documented on this method: cap the output at the video's length no
-      // matter which of the two streams is longer.
-      const needsMix = !!musicPath || (!!audioPath && !!options.ctvLoudness);
-      if (needsMix) {
-        finalPath = path.join(os.tmpdir(), `lobe-finalcut-final-${nanoid()}.mp4`);
-        const audioInputs = [audioPath, musicPath].filter((p): p is string => Boolean(p));
-        const inputArgs = [
-          '-i',
-          concatPath,
-          ...audioInputs.flatMap((p) => ['-format_whitelist', AUDIO_FORMAT_WHITELIST, '-i', p]),
-        ];
-        const mixInput = {
-          ctvLoudness: !!options.ctvLoudness,
-          durationSeconds: videoDurationSeconds,
-          hasMusic: !!musicPath,
-          hasVoice: !!audioPath,
-        };
-
-        // Two-pass loudness: single-pass loudnorm is dynamic and can land several LU off
-        // target on short spots (measured -28 LUFS on a 15s cut), outside A/85's ±2 LU.
-        let measured: LoudnormMeasurement | undefined;
-        if (mixInput.ctvLoudness) {
-          const stderr = await this.runMux([
-            '-y',
-            ...inputArgs,
-            '-filter_complex',
-            buildAudioMixFilter(mixInput),
-            '-map',
-            '[aout]',
-            '-ar',
-            '48000',
-            '-ac',
-            '2',
-            '-t',
-            String(videoDurationSeconds),
-            '-f',
-            'null',
-            '-',
-          ]);
-          measured = parseLoudnormMeasurement(stderr) ?? undefined;
-          if (!measured) log('loudnorm measurement unavailable, falling back to single pass');
-        }
-
-        await this.runMux([
-          '-y',
-          ...inputArgs,
-          '-filter_complex',
-          buildAudioMixFilter({ ...mixInput, measured }),
-          '-map',
-          '0:v:0',
-          '-map',
-          '[aout]',
-          '-c:v',
-          'copy',
-          '-c:a',
-          'aac',
-          '-b:a',
-          '192k',
-          '-ar',
-          '48000',
-          '-ac',
-          '2',
-          '-t',
-          String(videoDurationSeconds),
-          finalPath,
-        ]);
-      } else if (audioPath) {
-        finalPath = path.join(os.tmpdir(), `lobe-finalcut-final-${nanoid()}.mp4`);
-        await this.runMux([
-          '-y',
-          '-i',
-          concatPath,
-          '-format_whitelist',
-          AUDIO_FORMAT_WHITELIST,
-          '-i',
-          audioPath,
-          '-map',
-          '0:v:0',
-          '-map',
-          '1:a:0',
-          '-c:v',
-          'copy',
-          '-c:a',
-          'aac',
-          '-ar',
-          '48000',
-          '-ac',
-          '2',
-          '-t',
-          String(videoDurationSeconds),
-          finalPath,
-        ]);
-      } else {
-        finalPath = concatPath;
-      }
+      finalPath = await this.attachAudio(concatPath, videoDurationSeconds, {
+        audioPath: audioPath ?? undefined,
+        ctvLoudness: options.ctvLoudness,
+        musicPath: musicPath ?? undefined,
+      });
 
       const buffer = await fs.readFile(finalPath);
       const exportsFolder = 'generations/video-exports';
@@ -443,8 +352,115 @@ export class FinalCutService {
     }
   }
 
+  /**
+   * Attaches the replacement audio track, if any, and returns the path of the result (the input
+   * path when there is nothing to attach). `-t <videoDuration>` is what implements the duration
+   * rule documented on `assembleFinalCut`: cap the output at the video's length no matter which
+   * of the two streams is longer.
+   */
+  protected async attachAudio(
+    videoPath: string,
+    videoDurationSeconds: number,
+    options: { audioPath?: string; ctvLoudness?: boolean; musicPath?: string },
+  ): Promise<string> {
+    const { audioPath, ctvLoudness, musicPath } = options;
+    if (!audioPath && !musicPath) return videoPath;
+
+    const finalPath = path.join(os.tmpdir(), `lobe-finalcut-final-${nanoid()}.mp4`);
+    if (!musicPath && !ctvLoudness) {
+      await this.runMux([
+        '-y',
+        '-i',
+        videoPath,
+        '-format_whitelist',
+        AUDIO_FORMAT_WHITELIST,
+        '-i',
+        audioPath!,
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:a:0',
+        '-c:v',
+        'copy',
+        '-c:a',
+        'aac',
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        '-t',
+        String(videoDurationSeconds),
+        finalPath,
+      ]);
+      return finalPath;
+    }
+
+    const audioInputs = [audioPath, musicPath].filter((p): p is string => Boolean(p));
+    const inputArgs = [
+      '-i',
+      videoPath,
+      ...audioInputs.flatMap((p) => ['-format_whitelist', AUDIO_FORMAT_WHITELIST, '-i', p]),
+    ];
+    const mixInput = {
+      ctvLoudness: !!ctvLoudness,
+      durationSeconds: videoDurationSeconds,
+      hasMusic: !!musicPath,
+      hasVoice: !!audioPath,
+    };
+
+    // Two-pass loudness: single-pass loudnorm is dynamic and can land several LU off
+    // target on short spots (measured -28 LUFS on a 15s cut), outside A/85's ±2 LU.
+    let measured: LoudnormMeasurement | undefined;
+    if (mixInput.ctvLoudness) {
+      const stderr = await this.runMux([
+        '-y',
+        ...inputArgs,
+        '-filter_complex',
+        buildAudioMixFilter(mixInput),
+        '-map',
+        '[aout]',
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        '-t',
+        String(videoDurationSeconds),
+        '-f',
+        'null',
+        '-',
+      ]);
+      measured = parseLoudnormMeasurement(stderr) ?? undefined;
+      if (!measured) log('loudnorm measurement unavailable, falling back to single pass');
+    }
+
+    await this.runMux([
+      '-y',
+      ...inputArgs,
+      '-filter_complex',
+      buildAudioMixFilter({ ...mixInput, measured }),
+      '-map',
+      '0:v:0',
+      '-map',
+      '[aout]',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-t',
+      String(videoDurationSeconds),
+      finalPath,
+    ]);
+    return finalPath;
+  }
+
   /** Runs the mux pass, turning ffmpeg's "no audio stream" failure into a readable error. */
-  private async runMux(args: string[]): Promise<string> {
+  protected async runMux(args: string[]): Promise<string> {
     try {
       const { stderr } = await execFileAsync(getFfmpegPath(), args);
       return String(stderr ?? '');
@@ -457,7 +473,7 @@ export class FinalCutService {
     }
   }
 
-  private async downloadToTemp(url: string, fallbackExt: string): Promise<string> {
+  protected async downloadToTemp(url: string, fallbackExt: string): Promise<string> {
     const ext = path.extname(new URL(url).pathname).toLowerCase() || fallbackExt;
     const tempPath = path.join(os.tmpdir(), `lobe-finalcut-src-${nanoid()}${ext}`);
     log('Downloading %s to %s', url, tempPath);
@@ -499,7 +515,7 @@ export class FinalCutService {
   }
 
   /** Same ffmpeg `-i` stderr-scrape technique as VideoGenerationService.getVideoMetadata. */
-  private async probeVideo(videoPath: string): Promise<VideoProbe> {
+  protected async probeVideo(videoPath: string): Promise<VideoProbe> {
     const ffmpegPath = getFfmpegPath();
 
     let stderr: string;

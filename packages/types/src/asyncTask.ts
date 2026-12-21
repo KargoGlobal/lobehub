@@ -3,6 +3,8 @@ export enum AsyncTaskType {
   Embedding = 'embedding',
   FinalCutExport = 'final_cut_export',
   ImageGeneration = 'image_generation',
+  /** Not a job: the saved state of a Storyteller project (see `storyteller` router). */
+  StorytellerProject = 'storyteller_project',
   UserMemoryExtractionHourly = 'user_memory_extraction:hourly',
   UserMemoryExtractionWithChatTopic = 'user_memory_extraction:chat_topic',
   VideoGeneration = 'video_generation',

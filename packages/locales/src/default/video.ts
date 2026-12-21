@@ -211,31 +211,6 @@ export default {
   'adVoice.avatar.started': 'Performer clip started — it will appear in the feed',
   'adVoice.avatar.badge': 'AI performer',
   'adVoice.avatar.badgeTooltip': 'Contains a synthetic performer — disclose when used in an ad',
-  'storyboard.generate_one': 'Generate {{count}} shot',
-  'storyboard.generate_other': 'Generate {{count}} shots',
-  'storyboard.noPhoto': 'Tip: attach a product photo first so every shot matches the real item.',
-  'storyboard.referenceMode.label': 'How the photo is used',
-  'storyboard.referenceMode.reference': 'As a reference (every shot matches it)',
-  'storyboard.referenceMode.startFrame': 'As the first shot’s start frame',
-  'storyboard.shots.add': 'Add shot',
-  'storyboard.shots.label': 'Shot',
-  'storyboard.shots.moveDown': 'Move shot later',
-  'storyboard.shots.moveUp': 'Move shot earlier',
-  'storyboard.shots.narrative': 'Narrative note',
-  'storyboard.shots.narrativePlaceholder':
-    'e.g. She lifts the jacket off the rack and turns it toward camera.',
-  'storyboard.shots.of': 'of',
-  'storyboard.shots.remove': 'Remove shot',
-  'storyboard.shots.title': 'Shots, in play order',
-  'storyboard.started_one': 'Storyboard started — {{count}} shot queued',
-  'storyboard.started_other': 'Storyboard started — {{count}} shots queued',
-  'storyboard.subtitle':
-    'Chain separate MiniMax H3 Max clips into one continuous narrative — review and edit every shot before any clip is generated, since each one is a real, separately-billed call.',
-  'storyboard.title': 'Storyboard',
-  'storyboard.toolDescription':
-    'Chain multiple shots into one continuous narrative — MiniMax H3 models only.',
-  'storyboard.totalSummary': '{{shots}} shots · {{duration}}s total · about {{cost}}',
-  'storyboard.usingPhoto': 'Using your attached product photo for every shot.',
   'videoRestyle.title': 'Video Restyle',
   'videoRestyle.toolDescription': 'Fix one generated clip instead of regenerating from scratch.',
   'videoRestyle.subtitle':
@@ -280,4 +255,7 @@ export default {
   'finalCut.loudness.title': 'CTV loudness',
   'finalCut.loudness.description':
     'Normalize to -24 LKFS with a -2 dBTP true peak (ATSC A/85), the level CTV publishers QC against.',
+  'mode.clip': 'Single clip',
+  'mode.label': 'Video mode',
+  'mode.storyteller': 'Storyteller',
 } as const;

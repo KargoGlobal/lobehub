@@ -10,6 +10,7 @@ import {
   AsyncTaskError,
   AsyncTaskErrorType,
   AsyncTaskStatus,
+  AsyncTaskType,
   IMAGE_EDIT_URL_FIELDS,
   VIDEO_INPUT_URL_FIELDS,
 } from '@lobechat/types';
@@ -26,7 +27,7 @@ import type {
 import { generationBatches, generationTopics } from '../schemas/generation';
 import type { LobeChatDatabase } from '../type';
 import { buildWorkspacePayload, buildWorkspaceWhere } from '../utils/workspace';
-import { AsyncTaskModel } from './asyncTask';
+import { AsyncTaskModel, PROVIDER_VIDEO_TIMEOUT } from './asyncTask';
 import { GenerationModel } from './generation';
 
 const log = debug('lobe-image:generation-batch-model');
@@ -203,7 +204,11 @@ export class GenerationBatchModel {
           task.status === AsyncTaskStatus.Pending || task.status === AsyncTaskStatus.Processing;
         if (!isActive) continue;
 
-        if (now - new Date(task.createdAt).getTime() < ASYNC_TASK_TIMEOUT) continue;
+        // Same allowance as `checkTimeoutTasks`, or a slow clip would show as failed
+        // while it is still being made.
+        const atProvider = task.type === AsyncTaskType.VideoGeneration && task.inferenceId;
+        const limit = atProvider ? PROVIDER_VIDEO_TIMEOUT : ASYNC_TASK_TIMEOUT;
+        if (now - new Date(task.createdAt).getTime() < limit) continue;
 
         staleTaskIds.push(task.id);
       }

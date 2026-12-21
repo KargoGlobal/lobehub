@@ -1,7 +1,7 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import { Clapperboard, Film, ListVideo, Mic, Sparkles, Wand2, Wrench } from 'lucide-react';
+import { Clapperboard, Film, Mic, Sparkles, Wand2, Wrench } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,13 +15,10 @@ import CameraDirectorAction, {
   useCameraDirectorAvailability,
 } from '@/routes/(main)/(create)/video/features/CameraDirector';
 import FinalCutAction from '@/routes/(main)/(create)/video/features/FinalCut';
-import StoryboardAction, {
-  useStoryboardAvailability,
-} from '@/routes/(main)/(create)/video/features/Storyboard';
 import VideoRestyleAction from '@/routes/(main)/(create)/video/features/VideoRestyle';
 
 type ToolId =
-  'adVoice' | 'autoAnimate' | 'cameraDirector' | 'finalCut' | 'storyboard' | 'videoRestyle';
+  'adVoice' | 'autoAnimate' | 'cameraDirector' | 'finalCut' | 'storyteller' | 'videoRestyle';
 
 interface ToolSpec {
   available: boolean;
@@ -34,10 +31,10 @@ interface ToolSpec {
 
 /**
  * Single "Tools" entry point for the six video creation tools (Auto Animate,
- * Camera Director, Storyboard, Ad Voice, Video Restyle, Final Cut), replacing
+ * Camera Director, Storyteller, Ad Voice, Video Restyle, Final Cut), replacing
  * six bare icon buttons in the toolbar. Each tool stays a self-contained
  * feature component — this menu only supplies the trigger; opening an item
- * mounts that tool's own existing modal unchanged.
+ * mounts that tool's own existing modal unchanged. Storyteller is a page.
  *
  * A tool that can't apply to the currently selected model shows disabled with
  * the reason, so it stays discoverable, rather than being hidden or silently
@@ -45,12 +42,11 @@ interface ToolSpec {
  * run).
  */
 const ToolsMenu = memo(() => {
-  const { t } = useTranslation('video');
+  const { t } = useTranslation(['video', 'storyteller']);
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
 
   const autoAnimateAvailable = useAutoAnimateAvailability();
   const cameraDirectorAvailable = useCameraDirectorAvailability();
-  const storyboardAvailable = useStoryboardAvailability();
 
   const tools: ToolSpec[] = useMemo(
     () => [
@@ -69,14 +65,6 @@ const ToolsMenu = memo(() => {
         id: 'cameraDirector',
         reasonKey: 'tools.unavailable.h3Family',
         titleKey: 'cameraDirector.title',
-      },
-      {
-        available: storyboardAvailable,
-        descKey: 'storyboard.toolDescription',
-        icon: ListVideo,
-        id: 'storyboard',
-        reasonKey: 'tools.unavailable.h3Max',
-        titleKey: 'storyboard.title',
       },
       {
         available: true,
@@ -100,7 +88,7 @@ const ToolsMenu = memo(() => {
         titleKey: 'finalCut.title',
       },
     ],
-    [autoAnimateAvailable, cameraDirectorAvailable, storyboardAvailable],
+    [autoAnimateAvailable, cameraDirectorAvailable],
   );
 
   const items: ActionDropdownMenuItems = useMemo(
@@ -140,11 +128,6 @@ const ToolsMenu = memo(() => {
       />
       <CameraDirectorAction
         open={activeTool === 'cameraDirector'}
-        renderTrigger={false}
-        onOpenChange={closeActiveTool}
-      />
-      <StoryboardAction
-        open={activeTool === 'storyboard'}
         renderTrigger={false}
         onOpenChange={closeActiveTool}
       />

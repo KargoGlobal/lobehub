@@ -5,6 +5,16 @@ import { AsyncTaskErrorType } from '@/types/asyncTask';
 import { createVideoTaskSubmitError } from './error';
 
 describe('createVideoTaskSubmitError', () => {
+  it('keeps a missing provider key apart from other failures', () => {
+    // What the runtime throws when the deployment has no key at all.
+    const error = createVideoTaskSubmitError({
+      error: undefined,
+      errorType: 'InvalidProviderAPIKey',
+    });
+
+    expect(error.name).toBe(AsyncTaskErrorType.InvalidProviderAPIKey);
+  });
+
   it('should use task trigger error for generic submit failures', () => {
     const error = createVideoTaskSubmitError(new Error('API timeout'));
 

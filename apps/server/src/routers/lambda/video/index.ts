@@ -34,6 +34,7 @@ import { authedProcedure, router } from '@/libs/trpc/lambda';
 import { serverDatabase } from '@/libs/trpc/lambda/middleware';
 import { initModelRuntimeFromDB } from '@/server/modules/ModelRuntime';
 import { FileService } from '@/server/services/file';
+import { getProviderUrlForKey } from '@/server/services/generation/providerUrl';
 import { processBackgroundVideoPolling } from '@/server/services/generation/videoBackgroundPolling';
 import { after } from '@/server/utils/scheduleAfterResponse';
 import { AsyncTaskStatus, AsyncTaskType } from '@/types/asyncTask';
@@ -163,7 +164,7 @@ export const videoRouter = router({
             if (!new URL(original, 'http://local').pathname.startsWith('/f/')) return original;
             const key = await fileService.getKeyFromFullUrl(original);
             if (!key) return original;
-            return (await fileService.getFullFileUrl(key)) || original;
+            return (await getProviderUrlForKey(fileService, key)) || original;
           } catch (error) {
             console.error('Error resolving provider URL for %s: %O', original, error);
             return original;

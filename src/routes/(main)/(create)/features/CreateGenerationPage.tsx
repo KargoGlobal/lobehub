@@ -2,7 +2,7 @@
 
 import { Flexbox } from '@lobehub/ui';
 import { AnimatePresence, m as motion } from 'motion/react';
-import type { ComponentType, CSSProperties } from 'react';
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { memo } from 'react';
 import { useMatch } from 'react-router';
 
@@ -28,6 +28,8 @@ const dropZoneStyle: CSSProperties = {
 interface CreateGenerationPageProps {
   /** Disable the drop zone overlay/handling (e.g. model has no reference support). */
   dragDisabled?: boolean;
+  /** Shown in the middle of the page header, e.g. a switch between modes. */
+  header?: ReactNode;
   /**
    * When provided, the whole creation area becomes a drag-and-drop upload zone.
    * Files dropped anywhere below the nav header are routed here.
@@ -39,7 +41,7 @@ interface CreateGenerationPageProps {
 }
 
 const CreateGenerationPage = memo<CreateGenerationPageProps>(
-  ({ path, Workspace, PromptInput, dragDisabled, onUploadFiles }) => {
+  ({ path, Workspace, PromptInput, dragDisabled, header, onUploadFiles }) => {
     const isPersonalPath = useMatch({ end: true, path });
     const isWorkspacePath = useMatch({ end: true, path: `/:workspaceSlug${path}` });
     const [topic] = useQueryState('topic');
@@ -110,16 +112,13 @@ const CreateGenerationPage = memo<CreateGenerationPageProps>(
         <NavHeader
           right={<WideScreenButton />}
           styles={{
-            center: {
-              alignItems: 'center',
-              display: 'flex',
-              justifyContent: 'center',
-              minWidth: 0,
-            },
+            center: { alignItems: 'center', flex: 'none' },
             left: { flex: 1, minWidth: 0 },
             right: { flex: 1, minWidth: 0 },
           }}
-        />
+        >
+          {header}
+        </NavHeader>
         {onUploadFiles ? (
           <DragUploadZone
             disabled={dragDisabled}

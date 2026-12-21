@@ -178,7 +178,20 @@ const initialLoadProcedures = new Set(['user.getUserState', 'config.getGlobalCon
 // so every sibling procedure in the batch (e.g. `agent.getAgentConfigById`) fails
 // its `JSON.parse` with `Unexpected token '<'`. Split it out so a slow message
 // read only slows itself.
-const slowProcedures = new Set(['market.getAssistantList', 'message.getMessages']);
+const slowProcedures = new Set([
+  'market.getAssistantList',
+  'message.getMessages',
+  // One model call per storyboard or shot, sent side by side: each lands on its own.
+  'storyteller.checkTake',
+  'storyteller.describe',
+  'storyteller.direct',
+  'storyteller.drawEndCard',
+  'storyteller.drawFrame',
+  'storyteller.judge',
+  'storyteller.revise',
+  'storyteller.route',
+  'storyteller.transcribe',
+]);
 const SKIP_BATCH_PROCEDURES = new Set([...initialLoadProcedures, ...slowProcedures]);
 
 // Queries whose input can exceed the GET URL budget (`maxURLLength` 2083):

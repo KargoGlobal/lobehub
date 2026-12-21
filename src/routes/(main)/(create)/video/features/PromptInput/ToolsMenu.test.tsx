@@ -65,8 +65,6 @@ const translations: Record<string, string> = {
   'cameraDirector.toolDescription': 'Build a structured, timed shot list from a template.',
   'finalCut.title': 'Final Cut',
   'finalCut.toolDescription': "Stitch this topic's finished clips into one exported file.",
-  'storyboard.title': 'Storyboard',
-  'storyboard.toolDescription': 'Chain multiple shots into one continuous narrative.',
   'tools.title': 'Tools',
   'tools.unavailable.h3Family': 'Only available for MiniMax H3 models.',
   'tools.unavailable.h3Max': 'Requires the MiniMax H3 Max model to be enabled for your account.',
@@ -119,7 +117,6 @@ describe('ToolsMenu', () => {
     for (const label of [
       'Auto-animate',
       'Camera Director',
-      'Storyboard',
       'Ad Voice',
       'Video Restyle',
       'Final Cut',
@@ -128,18 +125,16 @@ describe('ToolsMenu', () => {
     }
   });
 
-  it('disables Auto-animate and Storyboard with a reason when the H3 Max model is unavailable, without hiding them', () => {
+  it('disables Auto-animate with a reason when the H3 Max model is unavailable, without hiding it', () => {
     seed(['fal-ai/veo3.1'], 'fal-ai/veo3.1');
     renderMenu();
 
     const autoAnimate = screen.getByRole('button', { name: 'Auto-animate' });
-    const storyboard = screen.getByRole('button', { name: 'Storyboard' });
 
     expect(autoAnimate).toBeDisabled();
-    expect(storyboard).toBeDisabled();
     expect(
       screen.getAllByText('Requires the MiniMax H3 Max model to be enabled for your account.'),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it('disables Camera Director with a reason when the active model is outside the H3 family, without hiding it', () => {

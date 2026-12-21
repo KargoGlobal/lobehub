@@ -6,6 +6,7 @@ import CreateGenerationPage from '@/routes/(main)/(create)/features/CreateGenera
 
 import PromptInput from './features/PromptInput';
 import { useVideoReferenceUpload } from './features/PromptInput/useVideoReferenceUpload';
+import VideoModeSwitch from './features/VideoModeSwitch';
 import VideoWorkspace from './features/VideoWorkspace';
 
 const DesktopVideoPage = memo(() => {
@@ -16,6 +17,7 @@ const DesktopVideoPage = memo(() => {
       PromptInput={PromptInput}
       Workspace={VideoWorkspace}
       dragDisabled={!canDropImage}
+      header={<VideoModeSwitch mode={'clip'} />}
       path="/video"
       onUploadFiles={handleUploadFiles}
     />

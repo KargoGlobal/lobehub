@@ -10,6 +10,7 @@ import SideBarHeaderLayout from '@/features/NavPanel/SideBarHeaderLayout';
 import { useGlobalStore } from '@/store/global';
 
 import type { GenerationLayoutCommonProps } from '../types';
+import { useOpenGenerationPage } from '../useOpenGenerationPage';
 
 const Header = memo<GenerationLayoutCommonProps>((props) => {
   const { t } = useTranslation('common');
@@ -17,6 +18,7 @@ const Header = memo<GenerationLayoutCommonProps>((props) => {
   const { breadcrumb, useStore } = props;
   const toggleCommandMenu = useGlobalStore((s) => s.toggleCommandMenu);
   const openNewGenerationTopic = useStore((s: any) => s.openNewGenerationTopic);
+  const openPage = useOpenGenerationPage(props.namespace);
 
   return (
     <>
@@ -26,7 +28,10 @@ const Header = memo<GenerationLayoutCommonProps>((props) => {
           icon={MessageSquarePlusIcon}
           key={'new-topic'}
           title={tGeneration('topic.createNew')}
-          onClick={openNewGenerationTopic}
+          onClick={() => {
+            openNewGenerationTopic();
+            openPage();
+          }}
         />
         <NavItem
           icon={SearchIcon}

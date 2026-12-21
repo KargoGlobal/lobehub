@@ -16,6 +16,7 @@ import { userProfileSelectors } from '@/store/user/selectors';
 import { type ImageGenerationTopic } from '@/types/generation';
 import { isForbiddenError } from '@/utils/forbiddenError';
 
+import { useOpenGenerationPage } from '../../../useOpenGenerationPage';
 import { useGenerationTopicContext } from '../StoreContext';
 import GridItem from './GridItem';
 import ListItem from './ListItem';
@@ -36,6 +37,7 @@ const TopicItem = memo<TopicItemProps>(({ topic, showMoreInfo, style }) => {
   const removeGenerationTopic = useStore((s) => s.removeGenerationTopic);
   const setGenerationTopicVisibility = useStore((s) => s.setGenerationTopicVisibility);
   const switchGenerationTopic = useStore((s) => s.switchGenerationTopic);
+  const openPage = useOpenGenerationPage(namespace);
   const activeTopicId = useStore((s) => s.activeGenerationTopicId);
   const currentUserId = useUserStore(userProfileSelectors.userId);
 
@@ -81,7 +83,7 @@ const TopicItem = memo<TopicItemProps>(({ topic, showMoreInfo, style }) => {
   const isActive = activeTopicId === topic.id;
 
   const handleClick = () => {
-    switchGenerationTopic(topic.id);
+    if (!openPage(topic.id)) switchGenerationTopic(topic.id);
   };
 
   const handleDelete = (e: React.MouseEvent) => {

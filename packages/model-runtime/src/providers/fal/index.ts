@@ -5,8 +5,13 @@ import type { RuntimeImageGenParamsValue } from 'model-bank';
 import type { ClientOptions } from 'openai';
 
 import type { LobeRuntimeAI } from '../../core/BaseAI';
+import type { ASRPayload, ASRResponse } from '../../types/asr';
 import { AgentRuntimeErrorType } from '../../types/error';
 import type { CreateImagePayload, CreateImageResponse } from '../../types/image';
+import type {
+  GenerateObjectOptions,
+  GenerateObjectPayload,
+} from '../../types/structureOutput';
 import type { TextToSpeechPayload } from '../../types/tts';
 import type {
   CreateVideoPayload,
@@ -18,6 +23,7 @@ import type {
 import { AgentRuntimeError } from '../../utils/createError';
 import type { ModelIdMappingOptions } from '../../utils/modelIdMapping';
 import { resolveMappedModelId } from '../../utils/modelIdMapping';
+import { buildFalObjectInput, parseFalObject } from './llm';
 
 // Create debug logger
 const log = debug('lobe-image:fal');
@@ -765,6 +771,68 @@ export class LobeFalAI implements LobeRuntimeAI {
     return response.arrayBuffer();
   }
 
+  /** Structured output (text or vision) through fal's hosted LLM endpoints. */
+  async generateObject(
+    payload: GenerateObjectPayload,
+    options?: GenerateObjectOptions,
+  ): Promise<Record<string, unknown>> {
+    const requestModel = resolveMappedModelId(payload.model, this.modelIdMappingOptions);
+    const { endpoint, input } = buildFalObjectInput(requestModel, payload);
+    log('Calling fal LLM endpoint %s with model: %s', endpoint, requestModel);
+
+    try {
+      const { data } = await fal.subscribe(endpoint, { abortSignal: options?.signal, input });
+      const result = data as { error?: string | null; output?: string };
+      if (result.error) throw new Error(result.error);
+      return parseFalObject(result.output ?? '');
+    } catch (error) {
+      throw this.toRuntimeError(error);
+    }
+  }
+
+  /** Speech to text with word timings. The client uploads `file` to fal storage first. */
+  async transcribe(payload: ASRPayload): Promise<ASRResponse> {
+    const requestModel = resolveMappedModelId(payload.model, this.modelIdMappingOptions);
+    const endpoint = resolveFalEndpoint(requestModel);
+
+    try {
+      const { data } = await fal.subscribe(endpoint, {
+        input: {
+          audio_url: payload.file,
+          diarize: false,
+          tag_audio_events: false,
+          ...(payload.language && { language_code: payload.language }),
+        },
+      });
+      const result = data as {
+        text?: string;
+        words?: { end?: number | null; start?: number | null; text: string; type: string }[];
+      };
+      return {
+        text: result.text ?? '',
+        words: (result.words ?? []).flatMap((w) =>
+          w.type === 'word' && typeof w.start === 'number' && typeof w.end === 'number'
+            ? [{ end: w.end, start: w.start, text: w.text }]
+            : [],
+        ),
+      };
+    } catch (error) {
+      throw this.toRuntimeError(error);
+    }
+  }
+
+  private toRuntimeError(error: unknown) {
+    if (error instanceof Error && 'status' in error && error.status === 401) {
+      return AgentRuntimeError.createError(AgentRuntimeErrorType.InvalidProviderAPIKey, { error });
+    }
+    const message =
+      describeFalValidationError(error) ?? (error instanceof Error ? error.message : undefined);
+    return AgentRuntimeError.createError(AgentRuntimeErrorType.ProviderBizError, {
+      error,
+      ...(message && { message }),
+    });
+  }
+
   /**
    * Parses fal's queue webhook (https://docs.fal.ai/model-apis/model-endpoints/webhooks):
    * `{ request_id, gateway_request_id, status: 'OK' | 'ERROR', payload, error?, payload_error? }`.
@@ -833,6 +901,11 @@ export class LobeFalAI implements LobeRuntimeAI {
       return { status: 'success', videoUrl };
     } catch (error) {
       log('fal video task %s poll failed: %O', requestId, error);
+      // Only a rejected request is final. Anything else (a dropped connection, a
+      // 5xx, the odd 401 right as a job completes) says nothing about the clip,
+      // which is rendered and billed either way, so ask again later.
+      const code = (error as { status?: number } | undefined)?.status;
+      if (code !== 400 && code !== 404 && code !== 422) return { status: 'pending' };
       const detail = describeFalValidationError(error);
       return {
         error: detail ?? (error instanceof Error ? error.message : String(error)),
