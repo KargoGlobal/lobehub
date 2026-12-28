@@ -39,6 +39,7 @@ import { after } from '@/server/utils/scheduleAfterResponse';
 import { AsyncTaskStatus, AsyncTaskType } from '@/types/asyncTask';
 
 import { createVideoTaskSubmitError } from './error';
+import { buildVideoWebhookUrl, redactWebhookUrl } from './webhookUrl';
 
 const log = debug('lobe-video:lambda');
 
@@ -274,8 +275,13 @@ export const videoRouter = router({
         const modelRuntime = await initModelRuntimeFromDB(serverDB, userId, provider, wsId);
 
         const callbackBaseUrl = process.env.WEBHOOK_PROXY_URL || appEnv.APP_URL;
-        const callbackUrl = `${callbackBaseUrl}/api/webhooks/video/${provider}?token=${webhookToken}`;
-        log('Using callback URL: %s', callbackUrl);
+        const callbackUrl = buildVideoWebhookUrl({
+          baseUrl: callbackBaseUrl,
+          bypassSecret: process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+          provider,
+          webhookToken,
+        });
+        log('Using callback URL: %s', redactWebhookUrl(callbackUrl));
 
         const response = await modelRuntime.createVideo(
           {
